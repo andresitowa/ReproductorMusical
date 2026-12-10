@@ -113,7 +113,7 @@ git merge origin/develop
 
 ## 6. Cómo publicar cambios
 
-Sube tus commits a tu rama en GitHub:
+1. **Primero, sube tus commits a tu rama en GitHub:**
 
 ```powershell
 git push origin feature/tu-rama
@@ -121,10 +121,21 @@ git push origin feature/tu-rama
 
 La primera vez que ejecutes `git push`, Git Credential Manager abrirá una ventana para iniciar sesión con tu cuenta de GitHub en el navegador. Una vez autorizado, no te volverá a pedir credenciales.
 
+2. **Luego, sube también tus avances a la rama `develop`** para que todo el equipo pueda ver y probar el progreso integrado:
+   - **Opción recomendada (en GitHub):** crea un Pull Request de `feature/tu-rama` → `develop` (ver sección 7) y fusiónalo con **Create a merge commit**.
+   - **Opción directa desde consola (cuando ya esté probado y compilando):**
+     ```powershell
+     git checkout develop
+     git pull origin develop
+     git merge --no-ff feature/tu-rama
+     git push origin develop
+     git checkout feature/tu-rama
+     ```
+
 > **Reglas obligatorias:**
 > - **Nunca** uses `git push --force` (`-f`).
 > - **Nunca** elimines ramas de otros integrantes.
-> - **No** trabajes directamente haciendo commits sobre `main` ni `develop`; trabaja siempre en tu rama `feature/...`.
+> - **No** programes directamente sobre `main`; trabaja siempre en tu rama `feature/...` y sube tus avances integrados a `develop`.
 
 ---
 
