@@ -120,7 +120,8 @@ El repositorio trabaja con las siguientes ramas oficiales:
 
 | Rama | Responsable | Módulo |
 |---|---|---|
-| `main` | Equipo | Versión estable e integrada |
+| `main` | Equipo | Versión estable lista para entregas |
+| `develop` | Equipo | Rama de integración para fusionar y probar avances del equipo |
 | `feature/andres-audio` | Andrés | Reproductor musical, procesamiento de audio (NAudio) e interfaz |
 | `feature/joseph-graficos2d` | Joseph | Algoritmos gráficos 2D (`IVisualizador2D`) |
 | `feature/esteban-graficos3d` | Esteban | Curvas, transformaciones y gráficos 3D (`IVisualizador3D`) |

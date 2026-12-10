@@ -79,11 +79,11 @@ Antes de empezar a programar cada día, descarga las últimas actualizaciones de
 git pull origin feature/tu-rama
 ```
 
-Si quieres traer a tu rama los cambios más recientes ya integrados en `main`:
+Si quieres traer a tu rama los avances más recientes integrados por el equipo en `develop`:
 
 ```powershell
 git fetch origin
-git merge origin/main
+git merge origin/develop
 ```
 
 ---
@@ -124,46 +124,50 @@ La primera vez que ejecutes `git push`, Git Credential Manager abrirá una venta
 > **Reglas obligatorias:**
 > - **Nunca** uses `git push --force` (`-f`).
 > - **Nunca** elimines ramas de otros integrantes.
-> - **No** trabajes directamente haciendo commits sobre `main`; trabaja siempre en tu rama `feature/...`.
+> - **No** trabajes directamente haciendo commits sobre `main` ni `develop`; trabaja siempre en tu rama `feature/...`.
 
 ---
 
 ## 7. Cómo crear Pull Requests (PR)
 
-Cuando tengas una funcionalidad probada y compilando en tu rama:
+El flujo de integración del proyecto es: **`feature/...` → `develop` → `main`**.
+
+Cuando tengas un avance probado y compilando en tu rama:
 
 1. Entra al repositorio en GitHub: `https://github.com/andresitowa/ReproductorMusical`.
 2. Ve a la pestaña **Pull requests** y haz clic en **New pull request**.
 3. Configura:
-   - **base:** `main`
+   - **base:** `develop` *(para integrar y probar avances del equipo)*
    - **compare:** `feature/tu-rama`
 4. Escribe un título claro y una breve descripción de lo que implementaste y cómo probarlo.
 5. Haz clic en **Create pull request**.
 6. Avisa al equipo para que revise los cambios antes de integrar.
 
+Cuando los avances en `develop` estén probados y estables (por ejemplo, para una entrega), se crea un Pull Request de **`develop` → `main`**.
+
 ---
 
 ## 8. Cómo resolver conflictos
 
-Si GitHub indica que hay conflictos al intentar integrar tu rama con `main`:
+Si GitHub indica que hay conflictos al intentar integrar tu rama con `develop` (o `main`):
 
 1. Asegúrate de estar en tu rama y guarda cualquier cambio pendiente:
    ```powershell
    git checkout feature/tu-rama
    git status
    ```
-2. Trae los cambios de `main` a tu rama:
+2. Trae los cambios de `develop` a tu rama:
    ```powershell
    git fetch origin
-   git merge origin/main
+   git merge origin/develop
    ```
 3. Git te indicará qué archivos tienen conflictos. Ábrelos en Visual Studio o VS Code; verás bloques como:
    ```text
    <<<<<<< HEAD
    (tu código)
    =======
-   (código de main)
-   >>>>>>> origin/main
+   (código de develop)
+   >>>>>>> origin/develop
    ```
 4. Edita cada archivo conservando el código correcto y elimina las marcas `<<<<<<<`, `=======` y `>>>>>>>`.
 5. Verifica que la solución compile sin errores:
@@ -173,7 +177,7 @@ Si GitHub indica que hay conflictos al intentar integrar tu rama con `main`:
 6. Marca el conflicto como resuelto, haz commit y sube los cambios:
    ```powershell
    git add .
-   git commit -m "Resolver conflictos con main en feature/tu-rama"
+   git commit -m "Resolver conflictos con develop en feature/tu-rama"
    git push origin feature/tu-rama
    ```
 
@@ -183,12 +187,19 @@ Si GitHub indica que hay conflictos al intentar integrar tu rama con `main`:
 
 Para que quede evidencia clara de los commits de cada integrante en el historial del repositorio:
 
-- En GitHub, al aprobar un Pull Request, selecciona siempre la opción **"Create a merge commit"** (NO usar *Squash and merge* ni *Rebase and merge*).
+- En GitHub, al aprobar un Pull Request (tanto `feature/... → develop` como `develop → main`), selecciona siempre la opción **"Create a merge commit"** (NO usar *Squash and merge* ni *Rebase and merge*).
 - Si se integra localmente desde consola, usar siempre `--no-ff`:
+  ```powershell
+  git checkout develop
+  git pull origin develop
+  git merge --no-ff feature/tu-rama
+  git push origin develop
+  ```
+- Y cuando `develop` esté listo para pasar a versión estable:
   ```powershell
   git checkout main
   git pull origin main
-  git merge --no-ff feature/tu-rama
+  git merge --no-ff develop
   git push origin main
   ```
 - De esta forma se conserva intacto el historial de commits y la autoría individual de Andrés, Joseph y Esteban.
