@@ -1,104 +1,157 @@
-# AudioVision
+<div align="center">
 
-Proyecto universitario grupal desarrollado en **C#** con **Windows Forms (WinForms)** sobre **.NET 10 LTS**, orientado a la reproducción musical, análisis de audio en tiempo real y visualización gráfica 2D y 3D mediante arquitectura **Modelo-Vista-Controlador (MVC)** y **Programación Orientada a Objetos (POO)**.
+# 🎵 AudioVision
+### Reproductor Musical + Visualizador Gráfico 2D y 3D en Tiempo Real
+
+<p>
+  <img src="https://img.shields.io/badge/.NET-10_LTS-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10 LTS" />
+  <img src="https://img.shields.io/badge/C%23-WinForms-239120?style=for-the-badge&logo=csharp&logoColor=white" alt="C# WinForms" />
+  <img src="https://img.shields.io/badge/Audio-NAudio_3.3-FF6F00?style=for-the-badge&logo=audiomack&logoColor=white" alt="NAudio" />
+  <img src="https://img.shields.io/badge/Arquitectura-MVC_%2B_POO-0078D4?style=for-the-badge" alt="MVC + POO" />
+  <img src="https://img.shields.io/badge/Plataforma-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
+</p>
+
+<p>
+  <a href="#-arquitectura-del-sistema">Arquitectura</a> •
+  <a href="#-equipo-y-módulos">Equipo y Módulos</a> •
+  <a href="#-inicio-rápido">Inicio Rápido</a> •
+  <a href="#-estructura-del-proyecto">Estructura</a> •
+  <a href="#-flujo-colaborativo">Flujo Git</a> •
+  <a href="GUIA_COLABORADORES.md">Guía de Colaboradores</a>
+</p>
+
+</div>
 
 ---
 
-## Tecnologías obligatorias
+## ✨ Acerca del Proyecto
 
-- **Lenguaje:** C#
-- **Interfaz gráfica:** Windows Forms (WinForms) — *sin WPF, Unity, Blazor, web ni motores gráficos externos*
-- **Plataforma:** .NET 10 LTS (`net10.0-windows`, `UseWindowsForms = true`)
-- **Arquitectura:** MVC (Modelo, Vista, Controlador)
-- **Paradigma:** Programación Orientada a Objetos (POO)
-- **Audio:** [NAudio](https://github.com/naudio/NAudio) (instalado vía NuGet)
-- **Control de versiones:** Git y GitHub
-- **Estándar de nombres:** Notación húngara en español
+**AudioVision** es un proyecto universitario grupal desarrollado en **C#** y **Windows Forms** sobre **.NET 10 LTS**. Integra reproducción musical, procesamiento y análisis espectral de audio en tiempo real con **NAudio**, y renderizado reactivo mediante algoritmos gráficos **2D** y **3D** construidos desde cero bajo **Programación Orientada a Objetos (POO)** y arquitectura **Modelo-Vista-Controlador (MVC)**.
+
+> [!IMPORTANT]
+> **Reglas tecnológicas del proyecto:** Desarrollo 100% nativo en **C# + Windows Forms + NAudio** con **notación húngara en español**. No se utilizan WPF, Unity, Blazor, aplicaciones web ni motores gráficos externos.
 
 ---
 
-## Estructura del proyecto
+## 🧩 Arquitectura del Sistema
+
+Los tres módulos trabajan de forma independiente comunicándose únicamente a través de **contratos e interfaces compartidas** (`AudioVision/Interfaces` y `AudioVision/Modelo`):
+
+```mermaid
+flowchart LR
+    subgraph Audio["🎧 Módulo Audio (Andrés)"]
+        A1["IReproductorAudio\n(NAudio)"] --> A2["IAnalizadorAudio\n(FFT / RMS / Bandas)"]
+    end
+
+    subgraph Core["🧠 Núcleo MVC"]
+        M["DatosAudio\n(Modelo Compartido)"]
+        C["ControladorPrincipal\n(Controlador)"]
+        V["FrmPrincipal\n(IVistaPrincipal - WinForms)"]
+    end
+
+    subgraph Graficos["🎨 Módulos Gráficos"]
+        G2["📐 IVisualizador2D\n(Joseph)"]
+        G3["🧊 IVisualizador3D\n(Esteban)"]
+    end
+
+    A2 --> M
+    M --> C
+    C --> G2
+    C --> G3
+    G2 --> V
+    G3 --> V
+```
+
+---
+
+## 👥 Equipo y Módulos
+
+| Integrante | Rol / Módulo | Contrato Principal | Rama de Trabajo |
+| :--- | :--- | :--- | :--- |
+| 🎧 **Andrés** | Reproductor musical, procesamiento de audio (NAudio) e interfaz | `IReproductorAudio`, `IAnalizadorAudio`, `IVistaPrincipal` | `feature/andres-audio` |
+| 📐 **Joseph** | Algoritmos gráficos 2D reactivos al audio | `IVisualizador2D` | `feature/joseph-graficos2d` |
+| 🧊 **Esteban** | Curvas, transformaciones geométricas y gráficos 3D | `IVisualizador3D`, `Vector3D` | `feature/esteban-graficos3d` |
+
+---
+
+## 🚀 Inicio Rápido
+
+### Requisitos previos
+- **Windows 10 / 11**
+- **SDK de .NET 10 LTS** → [Descargar .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0)
+- **Visual Studio 2022 / 2026** (carga de trabajo *Desarrollo de escritorio de .NET*) o **VS Code**
+- **Git para Windows** → [Descargar Git](https://git-scm.com/download/win)
+
+### Clonar, compilar y ejecutar
+
+```powershell
+# 1. Clonar el repositorio
+git clone https://github.com/andresitowa/ReproductorMusical.git
+cd ReproductorMusical
+
+# 2. Restaurar paquetes NuGet (NAudio) y compilar
+dotnet restore AudioVision.sln
+dotnet build AudioVision.sln
+
+# 3. Ejecutar la aplicación WinForms
+dotnet run --project AudioVision/AudioVision.csproj
+```
+
+> [!TIP]
+> También puedes abrir directamente **`AudioVision.sln`** en Visual Studio y presionar **F5** para compilar y ejecutar.
+
+---
+
+## 📁 Estructura del Proyecto
+
+<details open>
+<summary><b>Ver árbol completo de carpetas y contratos</b></summary>
 
 ```text
 ReproductorMusical/
-├── AudioVision.sln                     # Solución principal
-├── README.md                           # Documentación general del proyecto
-├── GUIA_COLABORADORES.md               # Guía paso a paso de Git y GitHub para el equipo
-├── .gitignore                          # Exclusiones de Visual Studio, .NET y archivos de audio
-├── Informe/
-│   └── INFORME_AUDIOVISION.md          # Estructura inicial del informe técnico
-└── AudioVision/
-    ├── AudioVision.csproj              # Proyecto WinForms (.NET 10 Windows + NAudio)
-    ├── Program.cs                      # Punto de entrada (inicia FrmPrincipal)
-    ├── Modelo/                         # Modelos y contratos de datos compartidos
+├── 📄 AudioVision.sln                     # Solución principal (.NET 10)
+├── 📄 README.md                           # Portada y documentación general
+├── 📄 GUIA_COLABORADORES.md               # Manual paso a paso de Git para el equipo
+├── 📄 .gitignore                          # Exclusiones de VS, .NET y archivos de audio
+├── 📁 Informe/
+│   └── 📄 INFORME_AUDIOVISION.md          # Estructura inicial del informe técnico
+└── 📁 AudioVision/
+    ├── ⚙️ AudioVision.csproj              # WinForms (net10.0-windows) + NAudio 3.3.0
+    ├── ▶️ Program.cs                      # Punto de entrada (inicia FrmPrincipal)
+    ├── 📁 Modelo/                         # DTOs y modelos compartidos
     │   ├── DatosAudio.cs
     │   ├── EstadoReproduccion.cs
     │   ├── ParametrosRenderizado.cs
     │   ├── PistaAudio.cs
     │   └── Vector3D.cs
-    ├── Vista/                          # Formularios y controles WinForms
-    │   ├── FrmPrincipal.cs
-    │   └── FrmPrincipal.Designer.cs
-    ├── Controlador/                    # Coordinación MVC entre módulos
-    │   └── ControladorPrincipal.cs
-    ├── Interfaces/                     # Contratos compartidos entre los tres módulos
-    │   ├── IAnalizadorAudio.cs
+    ├── 📁 Interfaces/                     # Contratos entre los tres módulos
     │   ├── IReproductorAudio.cs
+    │   ├── IAnalizadorAudio.cs
     │   ├── IVisualizador2D.cs
     │   ├── IVisualizador3D.cs
     │   └── IVistaPrincipal.cs
-    ├── Utilidades/                     # Constantes y utilidades comunes
+    ├── 📁 Controlador/                    # Coordinación MVC
+    │   └── ControladorPrincipal.cs
+    ├── 📁 Vista/                          # Formularios Windows Forms
+    │   ├── FrmPrincipal.cs
+    │   └── FrmPrincipal.Designer.cs
+    ├── 📁 Utilidades/                     # Constantes globales
     │   └── ConstantesAudioVision.cs
-    └── Pruebas/                        # Escenarios y pruebas por módulo
+    └── 📁 Pruebas/                        # Escenarios y pruebas por módulo
         └── README.md
 ```
 
----
-
-## Requisitos previos e instalación
-
-1. **Windows 10 / Windows 11**.
-2. **SDK de .NET 10 LTS** ([descargar aquí](https://dotnet.microsoft.com/download/dotnet/10.0)).
-   - Verificar en terminal:
-     ```powershell
-     dotnet --list-sdks
-     ```
-3. **Visual Studio 2022 / 2026** con la carga de trabajo *Desarrollo de escritorio de .NET* (o Visual Studio Code con C# Dev Kit).
-4. **Git para Windows** ([descargar aquí](https://git-scm.com/download/win)).
-
-### Clonar e instalar dependencias
-
-```powershell
-git clone https://github.com/andresitowa/ReproductorMusical.git
-cd ReproductorMusical
-dotnet restore AudioVision.sln
-```
+</details>
 
 ---
 
-## Compilación y ejecución
+## 🏷️ Estándar de Código (Notación Húngara en Español)
 
-### Desde la terminal (PowerShell)
-
-```powershell
-dotnet build AudioVision.sln
-dotnet run --project AudioVision/AudioVision.csproj
-```
-
-### Desde Visual Studio
-
-1. Abrir el archivo `AudioVision.sln`.
-2. Esperar a que se restauren los paquetes NuGet (`NAudio`).
-3. Presionar **F5** (o **Ctrl + F5**) para compilar y ejecutar.
-
----
-
-## Convención de nombres (Notación húngara en español)
-
-Todos los integrantes deben mantener consistencia usando prefijos de tipo en variables, parámetros, campos y controles:
+<details>
+<summary><b>Ver tabla de prefijos obligatorios</b></summary>
 
 | Tipo / Elemento | Prefijo | Ejemplo |
-|---|---|---|
+| :--- | :---: | :--- |
 | `int` | `int` | `intAncho`, `intFrecuenciaMuestreo` |
 | `float` | `flt` | `fltVolumen`, `fltNivelRms` |
 | `double` | `dbl` | `dblTiempoDelta`, `dblDuracionSegundos` |
@@ -112,18 +165,34 @@ Todos los integrantes deben mantener consistencia usando prefijos de tipo en var
 | Objetos / Interfaces | `obj` | `objDatosAudio`, `objReproductor` |
 | Formularios / Controles | `frm`, `pnl`, `btn`, `lbl`, `tmr` | `FrmPrincipal`, `pnlLienzo`, `lblEstado` |
 
+</details>
+
 ---
 
-## Desarrollo colaborativo y ramas
+## 🌿 Flujo Colaborativo
 
-El repositorio trabaja con las siguientes ramas oficiales:
+Trabajamos con un flujo limpio basado en ramas por módulo, una rama intermedia **`develop`** para integrar y probar avances juntos, y **`main`** reservada para versiones estables:
 
-| Rama | Responsable | Módulo |
-|---|---|---|
-| `main` | Equipo | Versión estable lista para entregas |
-| `develop` | Equipo | Rama de integración para fusionar y probar avances del equipo |
-| `feature/andres-audio` | Andrés | Reproductor musical, procesamiento de audio (NAudio) e interfaz |
-| `feature/joseph-graficos2d` | Joseph | Algoritmos gráficos 2D (`IVisualizador2D`) |
-| `feature/esteban-graficos3d` | Esteban | Curvas, transformaciones y gráficos 3D (`IVisualizador3D`) |
+```mermaid
+flowchart LR
+    F1["🎧 feature/andres-audio"] --> DEV["🧪 develop\n(Integración de avances)"]
+    F2["📐 feature/joseph-graficos2d"] --> DEV
+    F3["🧊 feature/esteban-graficos3d"] --> DEV
+    DEV --> MAIN["🚀 main\n(Versión estable)"]
+```
 
-Para instrucciones detalladas paso a paso de Git, commits, pull requests y resolución de conflictos, consultar **[GUIA_COLABORADORES.md](GUIA_COLABORADORES.md)**.
+| Rama | Propósito |
+| :--- | :--- |
+| `main` | Versión estable lista para entregas |
+| `develop` | Rama de integración para fusionar y probar avances del equipo |
+| `feature/andres-audio` | Desarrollo del módulo de audio e interfaz |
+| `feature/joseph-graficos2d` | Desarrollo del módulo de gráficos 2D |
+| `feature/esteban-graficos3d` | Desarrollo del módulo de gráficos 3D |
+
+📘 **¿Primera vez clonando o subiendo cambios?** Revisa paso a paso la **[Guía de Colaboradores](GUIA_COLABORADORES.md)**.
+
+---
+
+<div align="center">
+  <sub>Desarrollado por <b>Andrés</b>, <b>Joseph</b> y <b>Esteban</b> • Proyecto Universitario AudioVision</sub>
+</div>
