@@ -43,8 +43,8 @@ namespace AudioVision.Graficos2D.Visualizacion
             _objRecortadorLineas = new RecortadorCohenSutherland();
             _objRecortadorPoligonos = new RecortadorSutherlandHodgman();
 
-            _objParlanteIzquierdo = new ParlanteVirtual2D(20, 40, 220, 480);
-            _objParlanteDerecho = new ParlanteVirtual2D(784, 40, 220, 480);
+            _objParlanteIzquierdo = new ParlanteVirtual2D(20, 40, 220, 480, RolFrecuenciaParlante.GravesIzquierdo);
+            _objParlanteDerecho = new ParlanteVirtual2D(784, 40, 220, 480, RolFrecuenciaParlante.MediosAgudosDerecho);
         }
 
         public void Inicializar(int intAncho, int intAlto)
@@ -55,6 +55,10 @@ namespace AudioVision.Graficos2D.Visualizacion
         public void Actualizar(DatosAudio objDatosAudio, double dblTiempoDelta)
         {
             _objDatosAudioActuales = objDatosAudio ?? new DatosAudio();
+            double dblDeltaSegura = dblTiempoDelta > 0.0 ? dblTiempoDelta : (1.0 / 60.0);
+
+            _objParlanteIzquierdo.Actualizar(_objDatosAudioActuales, dblDeltaSegura);
+            _objParlanteDerecho.Actualizar(_objDatosAudioActuales, dblDeltaSegura);
         }
 
         public void Dibujar(Graphics grpLienzo, ParametrosRenderizado objParametros)

@@ -1,14 +1,25 @@
 using AudioVision.Graficos2D.Entidades;
 using AudioVision.Graficos2D.Rasterizacion;
 using AudioVision.Graficos2D.Relleno;
+using AudioVision.Modelo;
 
 namespace AudioVision.Graficos2D.Visualizacion
 {
+    /// <summary>
+    /// Define la banda de frecuencia asignada a cada parlante virtual.
+    /// </summary>
+    public enum RolFrecuenciaParlante
+    {
+        GravesIzquierdo = 0,
+        MediosAgudosDerecho = 1
+    }
+
     /// <summary>
     /// Representa un parlante virtual construido con algoritmos propios de polígonos, círculos, elipses, líneas y Flood Fill.
     /// </summary>
     public class ParlanteVirtual2D
     {
+        private readonly RolFrecuenciaParlante _objRolFrecuencia;
         private int _intX;
         private int _intY;
         private int _intAncho;
@@ -17,15 +28,49 @@ namespace AudioVision.Graficos2D.Visualizacion
         private int _intRadioConoBase;
         private int _intRadioElipseXBase;
         private int _intRadioElipseYBase;
+        private float _fltEnergiaSuavizada;
 
         public int IntRadioConoActual { get; private set; }
         public int IntRadioElipseXActual { get; private set; }
         public int IntRadioElipseYActual { get; private set; }
         public float FltIntensidadActual { get; protected set; }
 
-        public ParlanteVirtual2D(int intX, int intY, int intAncho, int intAlto)
+        public ParlanteVirtual2D(int intX, int intY, int intAncho, int intAlto, RolFrecuenciaParlante objRolFrecuencia = RolFrecuenciaParlante.GravesIzquierdo)
         {
+            _objRolFrecuencia = objRolFrecuencia;
             ConfigurarDimensiones(intX, intY, intAncho, intAlto);
+        }
+
+        public void Actualizar(DatosAudio objDatosAudio, double dblTiempoDelta)
+        {
+            ArgumentNullException.ThrowIfNull(objDatosAudio);
+
+            float fltFactorSuavizado = Math.Clamp((float)(dblTiempoDelta * 14.0), 0.15f, 1.0f);
+
+            if (_objRolFrecuencia == RolFrecuenciaParlante.GravesIzquierdo)
+            {
+                float fltGraves = Math.Clamp(objDatosAudio.FltEnergiaGraves, 0f, 1.5f);
+                _fltEnergiaSuavizada += (fltGraves - _fltEnergiaSuavizada) * fltFactorSuavizado;
+                FltIntensidadActual = _fltEnergiaSuavizada;
+
+                float fltEscalaCono = 1.0f + (_fltEnergiaSuavizada * 0.34f);
+                float fltEscalaElipseX = 1.0f + (_fltEnergiaSuavizada * 0.28f);
+                float fltEscalaElipseY = 1.0f - (_fltEnergiaSuavizada * 0.14f);
+                AplicarDeformacionMembranas(fltEscalaCono, fltEscalaElipseX, fltEscalaElipseY);
+            }
+            else
+            {
+                float fltMedios = Math.Clamp(objDatosAudio.FltEnergiaMedios, 0f, 1.5f);
+                float fltAgudos = Math.Clamp(objDatosAudio.FltEnergiaAgudos, 0f, 1.5f);
+                float fltCombinado = (fltMedios * 0.5f) + (fltAgudos * 0.5f);
+                _fltEnergiaSuavizada += (fltCombinado - _fltEnergiaSuavizada) * fltFactorSuavizado;
+                FltIntensidadActual = _fltEnergiaSuavizada;
+
+                float fltEscalaCono = 1.0f + (fltMedios * 0.26f);
+                float fltEscalaElipseX = 1.0f - (fltAgudos * 0.12f);
+                float fltEscalaElipseY = 1.0f + (fltAgudos * 0.42f);
+                AplicarDeformacionMembranas(fltEscalaCono, fltEscalaElipseX, fltEscalaElipseY);
+            }
         }
 
         public void ConfigurarDimensiones(int intX, int intY, int intAncho, int intAlto)
