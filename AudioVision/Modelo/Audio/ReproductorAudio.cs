@@ -17,12 +17,14 @@ namespace AudioVision.Modelo.Audio
 
         private readonly object _objBloqueo = new object();
         private readonly IAnalizadorAudio? _objAnalizador;
+        private readonly Func<IWavePlayer> _objFabricaSalida;
         private AudioFileReader? _objLectorAudio;
         private IWavePlayer? _objDispositivoSalida;
         private EstadoReproduccion _objEstadoActual = EstadoReproduccion.SinArchivo;
         private PistaAudio? _objPistaActual;
         private float _fltVolumen = 0.75f;
         private bool _blnSilenciado;
+        private bool _blnDetencionManual;
         private bool _blnDesechado;
         private string _strUltimoError = string.Empty;
 
@@ -92,9 +94,10 @@ namespace AudioVision.Modelo.Audio
         public event EventHandler<EstadoReproduccion>? AlCambiarEstado;
         public event EventHandler<string>? AlOcurrirError;
 
-        public ReproductorAudio(IAnalizadorAudio? objAnalizador = null)
+        public ReproductorAudio(IAnalizadorAudio? objAnalizador = null, Func<IWavePlayer>? objFabricaSalida = null)
         {
             _objAnalizador = objAnalizador;
+            _objFabricaSalida = objFabricaSalida ?? (() => new WaveOut());
         }
 
         public static bool EsExtensionSoportada(string? strRutaArchivo)
@@ -144,8 +147,9 @@ namespace AudioVision.Modelo.Audio
                     throw new InvalidDataException("El archivo de audio no contiene muestras válidas o está vacío.");
                 }
 
-                objNuevaSalida = new WaveOutEvent();
+                objNuevaSalida = _objFabricaSalida();
                 objNuevaSalida.Init(objNuevoLector);
+                objNuevaSalida.PlaybackStopped += AlDetenerseSalida;
 
                 lock (_objBloqueo)
                 {
@@ -178,17 +182,95 @@ namespace AudioVision.Modelo.Audio
 
         public virtual void Reproducir()
         {
-            throw new NotImplementedException("La reproducción se implementa en la siguiente etapa.");
+            ObjectDisposedException.ThrowIf(_blnDesechado, this);
+
+            lock (_objBloqueo)
+            {
+                if (_objLectorAudio is null || _objDispositivoSalida is null)
+                {
+                    throw new InvalidOperationException("No hay ningún archivo de audio cargado para reproducir.");
+                }
+
+                if (_objEstadoActual == EstadoReproduccion.Finalizado)
+                {
+                    _objLectorAudio.CurrentTime = TimeSpan.Zero;
+                }
+
+                _blnDetencionManual = false;
+                _objDispositivoSalida.Play();
+            }
+
+            CambiarEstado(EstadoReproduccion.Reproduciendo);
         }
 
         public virtual void Pausar()
         {
-            throw new NotImplementedException("La pausa se implementa en la siguiente etapa.");
+            ObjectDisposedException.ThrowIf(_blnDesechado, this);
+
+            bool blnPuedePausar = false;
+            lock (_objBloqueo)
+            {
+                if (_objDispositivoSalida is not null && _objEstadoActual == EstadoReproduccion.Reproduciendo)
+                {
+                    _objDispositivoSalida.Pause();
+                    blnPuedePausar = true;
+                }
+            }
+
+            if (blnPuedePausar)
+            {
+                CambiarEstado(EstadoReproduccion.Pausado);
+            }
         }
 
         public virtual void Detener()
         {
-            throw new NotImplementedException("La detención se implementa en la siguiente etapa.");
+            ObjectDisposedException.ThrowIf(_blnDesechado, this);
+
+            bool blnTieneArchivo = false;
+            lock (_objBloqueo)
+            {
+                if (_objLectorAudio is not null && _objDispositivoSalida is not null)
+                {
+                    _blnDetencionManual = true;
+                    _objDispositivoSalida.Stop();
+                    _objLectorAudio.CurrentTime = TimeSpan.Zero;
+                    blnTieneArchivo = true;
+                }
+            }
+
+            _objAnalizador?.Reiniciar();
+
+            if (blnTieneArchivo)
+            {
+                CambiarEstado(EstadoReproduccion.Detenido);
+            }
+        }
+
+        private void AlDetenerseSalida(object? objRemitente, StoppedEventArgs objArgumentos)
+        {
+            if (objArgumentos.Exception is not null)
+            {
+                RegistrarError($"Error en el dispositivo de salida de audio: {objArgumentos.Exception.Message}");
+                return;
+            }
+
+            bool blnFinalizoNaturalmente = false;
+            lock (_objBloqueo)
+            {
+                if (!_blnDetencionManual && _objLectorAudio is not null && _objEstadoActual == EstadoReproduccion.Reproduciendo)
+                {
+                    blnFinalizoNaturalmente = true;
+                }
+
+                _blnDetencionManual = false;
+            }
+
+            if (blnFinalizoNaturalmente)
+            {
+                _objAnalizador?.Reiniciar();
+                CambiarEstado(EstadoReproduccion.Finalizado);
+            }
         }
 
         public virtual void BuscarPosicion(double dblSegundos)
@@ -248,6 +330,8 @@ namespace AudioVision.Modelo.Audio
         {
             if (_objDispositivoSalida is not null)
             {
+                _blnDetencionManual = true;
+                _objDispositivoSalida.PlaybackStopped -= AlDetenerseSalida;
                 _objDispositivoSalida.Stop();
                 _objDispositivoSalida.Dispose();
                 _objDispositivoSalida = null;
