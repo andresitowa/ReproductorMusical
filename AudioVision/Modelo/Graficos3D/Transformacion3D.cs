@@ -73,5 +73,21 @@ namespace AudioVision.Modelo.Graficos3D
                 objModelo.LstVertices[intI] = RotarZ(objModelo.LstVertices[intI], dblAnguloGrados);
             }
         }
+
+        public static Vector3D Escalar(Vector3D objVertice, float fltSx, float fltSy, float fltSz)
+        {
+            return new Vector3D(
+                objVertice.FltX * fltSx,
+                objVertice.FltY * fltSy,
+                objVertice.FltZ * fltSz);
+        }
+
+        public static void EscalarModelo(Modelo3D objModelo, float fltSx, float fltSy, float fltSz)
+        {
+            for (int intI = 0; intI < objModelo.LstVertices.Count; intI++)
+            {
+                objModelo.LstVertices[intI] = Escalar(objModelo.LstVertices[intI], fltSx, fltSy, fltSz);
+            }
+        }
     }
 }
