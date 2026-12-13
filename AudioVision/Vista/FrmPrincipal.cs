@@ -16,15 +16,21 @@ namespace AudioVision.Vista
     {
         private readonly ControladorPrincipal _objControlador;
         private readonly Stopwatch _objCronometroFotograma = new Stopwatch();
+        private readonly Stopwatch _objCronometroFps = new Stopwatch();
+        private readonly ParametrosRenderizado _objParametrosRenderizado = new ParametrosRenderizado();
         private Bitmap? _objBitmapLienzo;
         private TemaVisual _objTemaActual = PaletaEstilos.TemaNeonCian;
         private float _fltGravesSuavizado;
         private float _fltMediosAgudosSuavizado;
+        private int _intConteoFotogramas;
+        private double _dblFpsActuales;
+        private bool _blnRenderizando;
         private bool _blnArrastrandoProgreso;
         private bool _blnActualizandoControles;
 
         public ControladorPrincipal ObjControlador => _objControlador;
         public TemaVisual ObjTemaActual => _objTemaActual;
+        public double DblFpsActuales => _dblFpsActuales;
 
         public FrmPrincipal()
             : this(new ReproductorAudio(new ProcesadorAudio()), new VisualizadorSimulado2D(), new VisualizadorSimulado3D())
@@ -37,6 +43,7 @@ namespace AudioVision.Vista
             IVisualizador3D? objVisualizador3D = null)
         {
             InitializeComponent();
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             DoubleBuffered = true;
             AllowDrop = true;
 
@@ -59,19 +66,61 @@ namespace AudioVision.Vista
         {
             AsegurarBitmapLienzo();
             _objCronometroFotograma.Restart();
+            _objCronometroFps.Restart();
             tmrAnimacion.Tick += AlAvanzarFotograma;
             tmrAnimacion.Start();
         }
 
         private void AlAvanzarFotograma(object? objRemitente, EventArgs objArgumentos)
         {
-            double dblDelta = Math.Max(0.001, _objCronometroFotograma.Elapsed.TotalSeconds);
-            _objCronometroFotograma.Restart();
+            if (_blnRenderizando || IsDisposed)
+            {
+                return;
+            }
 
-            _objControlador.ActualizarFotograma(dblDelta);
-            DatosAudio objDatos = _objControlador.ObjUltimoSnapshot;
-            ActualizarIndicadoresAudio(objDatos);
-            RenderizarEnBitmap(dblDelta);
+            _blnRenderizando = true;
+            try
+            {
+                double dblDelta = Math.Max(0.001, _objCronometroFotograma.Elapsed.TotalSeconds);
+                _objCronometroFotograma.Restart();
+
+                _objControlador.ActualizarFotograma(dblDelta);
+                DatosAudio objDatos = _objControlador.ObjUltimoSnapshot;
+                ActualizarIndicadoresAudio(objDatos);
+                RenderizarEnBitmap(dblDelta);
+                ActualizarMedicionFps();
+            }
+            finally
+            {
+                _blnRenderizando = false;
+            }
+        }
+
+        private void ActualizarMedicionFps()
+        {
+            _intConteoFotogramas++;
+            double dblSegundos = _objCronometroFps.Elapsed.TotalSeconds;
+            if (dblSegundos < 0.5)
+            {
+                return;
+            }
+
+            _dblFpsActuales = _intConteoFotogramas / dblSegundos;
+            _intConteoFotogramas = 0;
+            _objCronometroFps.Restart();
+            lblFps.Text = $"FPS: {_dblFpsActuales:F1}";
+
+            if (!_objControlador.BlnMovimientoReducido)
+            {
+                if (_dblFpsActuales < 24.0 && tmrAnimacion.Interval < 33)
+                {
+                    tmrAnimacion.Interval = 33;
+                }
+                else if (_dblFpsActuales >= 45.0 && tmrAnimacion.Interval > 16)
+                {
+                    tmrAnimacion.Interval = 16;
+                }
+            }
         }
 
         private void ActualizarIndicadoresAudio(DatosAudio objDatos)
@@ -127,23 +176,20 @@ namespace AudioVision.Vista
                 return;
             }
 
-            ParametrosRenderizado objParametros = new ParametrosRenderizado
-            {
-                IntAncho = _objBitmapLienzo.Width,
-                IntAlto = _objBitmapLienzo.Height,
-                DblTiempoDelta = dblTiempoDelta,
-                ClrColorFondo = _objTemaActual.ClrFondoLienzo,
-                ClrColorPrimario = _objTemaActual.ClrPrimario,
-                ClrColorSecundario = _objTemaActual.ClrSecundario,
-                ClrColorAcento = _objTemaActual.ClrAcento,
-                ObjModoVisualizacion = _objControlador.ObjModoActual,
-                BlnMovimientoReducido = _objControlador.BlnMovimientoReducido
-            };
+            _objParametrosRenderizado.IntAncho = _objBitmapLienzo.Width;
+            _objParametrosRenderizado.IntAlto = _objBitmapLienzo.Height;
+            _objParametrosRenderizado.DblTiempoDelta = dblTiempoDelta;
+            _objParametrosRenderizado.ClrColorFondo = _objTemaActual.ClrFondoLienzo;
+            _objParametrosRenderizado.ClrColorPrimario = _objTemaActual.ClrPrimario;
+            _objParametrosRenderizado.ClrColorSecundario = _objTemaActual.ClrSecundario;
+            _objParametrosRenderizado.ClrColorAcento = _objTemaActual.ClrAcento;
+            _objParametrosRenderizado.ObjModoVisualizacion = _objControlador.ObjModoActual;
+            _objParametrosRenderizado.BlnMovimientoReducido = _objControlador.BlnMovimientoReducido;
 
             try
             {
                 using Graphics grpLienzo = Graphics.FromImage(_objBitmapLienzo);
-                _objControlador.Renderizar(grpLienzo, objParametros, _objControlador.BlnEsModo3D);
+                _objControlador.Renderizar(grpLienzo, _objParametrosRenderizado, _objControlador.BlnEsModo3D);
                 picVisualizador.Invalidate();
             }
             catch (Exception objExcepcion)
