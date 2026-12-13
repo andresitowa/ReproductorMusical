@@ -24,12 +24,15 @@ namespace AudioVision.Graficos2D.Visualizacion
 
         private readonly ParlanteVirtual2D _objParlanteIzquierdo;
         private readonly ParlanteVirtual2D _objParlanteDerecho;
+        private readonly RenderizadorOndaDda _objRenderizadorOnda;
 
+        private VentanaRecorte2D _objVentanaOnda = new VentanaRecorte2D(256, 20, 768, 220);
         private DatosAudio _objDatosAudioActuales = new DatosAudio();
 
         public string StrNombreModo => "AudioVision 2D - Parlantes y Algoritmos Propios";
         public ParlanteVirtual2D ObjParlanteIzquierdo => _objParlanteIzquierdo;
         public ParlanteVirtual2D ObjParlanteDerecho => _objParlanteDerecho;
+        public VentanaRecorte2D ObjVentanaOnda => _objVentanaOnda;
 
         public VisualizadorGraficos2D()
         {
@@ -45,6 +48,8 @@ namespace AudioVision.Graficos2D.Visualizacion
 
             _objParlanteIzquierdo = new ParlanteVirtual2D(20, 40, 220, 480, RolFrecuenciaParlante.GravesIzquierdo);
             _objParlanteDerecho = new ParlanteVirtual2D(784, 40, 220, 480, RolFrecuenciaParlante.MediosAgudosDerecho);
+            _objRenderizadorOnda = new RenderizadorOndaDda();
+            RecalcularRegiones(1024, 580);
         }
 
         public void Inicializar(int intAncho, int intAlto)
@@ -94,6 +99,15 @@ namespace AudioVision.Graficos2D.Visualizacion
                 objParametros.ClrColorPrimario,
                 objParametros.ClrColorSecundario);
 
+            _objRenderizadorOnda.Dibujar(
+                _objLienzo,
+                _objVentanaOnda,
+                _objDatosAudioActuales,
+                _objDda,
+                _objPoligonos,
+                objParametros.ClrColorPrimario,
+                Color.FromArgb(72, 92, 120));
+
             grpLienzo.DrawImageUnscaled(_objLienzo.ObtenerBitmapActualizado(), 0, 0);
         }
 
@@ -102,13 +116,28 @@ namespace AudioVision.Graficos2D.Visualizacion
             int intAnchoSeguro = Math.Max(320, intAncho);
             int intAltoSeguro = Math.Max(200, intAlto);
             _objLienzo.Redimensionar(intAnchoSeguro, intAltoSeguro);
+            RecalcularRegiones(intAnchoSeguro, intAltoSeguro);
+        }
 
+        private void RecalcularRegiones(int intAnchoSeguro, int intAltoSeguro)
+        {
             int intMargen = 16;
             int intAnchoParlante = Math.Clamp((int)(intAnchoSeguro * 0.22f), 110, 240);
             int intAltoParlante = Math.Max(140, intAltoSeguro - (2 * intMargen));
 
             _objParlanteIzquierdo.ConfigurarDimensiones(intMargen, intMargen, intAnchoParlante, intAltoParlante);
             _objParlanteDerecho.ConfigurarDimensiones(intAnchoSeguro - intMargen - intAnchoParlante, intMargen, intAnchoParlante, intAltoParlante);
+
+            int intCentroIzq = intMargen + intAnchoParlante + 16;
+            int intCentroDer = intAnchoSeguro - intMargen - intAnchoParlante - 16;
+            if (intCentroDer - intCentroIzq < 80)
+            {
+                intCentroIzq = intMargen + intAnchoParlante + 4;
+                intCentroDer = intCentroIzq + 80;
+            }
+
+            int intAltoOnda = Math.Max(70, (int)((intAltoSeguro - (3 * intMargen)) * 0.42f));
+            _objVentanaOnda = new VentanaRecorte2D(intCentroIzq, intMargen, intCentroDer, intMargen + intAltoOnda);
         }
 
         /// <summary>
