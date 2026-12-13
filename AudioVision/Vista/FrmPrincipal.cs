@@ -585,13 +585,28 @@ namespace AudioVision.Vista
         /// </summary>
         public bool VerificarControlesSinSuperposicion()
         {
-            PerformLayout();
+            return VerificarControlesSinSuperposicion(out _);
+        }
+
+        public bool VerificarControlesSinSuperposicion(out string strDetalle)
+        {
+            static void ForzarDisenoRecursivo(Control objContenedor)
+            {
+                objContenedor.PerformLayout();
+                foreach (Control objHijo in objContenedor.Controls)
+                {
+                    ForzarDisenoRecursivo(objHijo);
+                }
+            }
+
+            ForzarDisenoRecursivo(this);
             Control[] arrMultimedia = { btnAbrir, btnReproducir, btnPausar, btnDetener, btnSilencio, trkVolumen, lblVolumen };
             for (int intI = 0; intI < arrMultimedia.Length; intI++)
             {
                 Rectangle objRectA = arrMultimedia[intI].Bounds;
                 if (objRectA.Width <= 0 || objRectA.Height <= 0 || objRectA.Right > flpMultimedia.ClientSize.Width + 2)
                 {
+                    strDetalle = $"Control multimedia fuera de rango: {arrMultimedia[intI].Name} bounds={objRectA} panel={flpMultimedia.ClientSize}";
                     return false;
                 }
 
@@ -599,6 +614,7 @@ namespace AudioVision.Vista
                 {
                     if (objRectA.IntersectsWith(arrMultimedia[intJ].Bounds))
                     {
+                        strDetalle = $"Superposición multimedia: {arrMultimedia[intI].Name} ({objRectA}) con {arrMultimedia[intJ].Name} ({arrMultimedia[intJ].Bounds})";
                         return false;
                     }
                 }
@@ -610,6 +626,7 @@ namespace AudioVision.Vista
                 Rectangle objRectA = arrSelectores[intI].Bounds;
                 if (objRectA.Width <= 0 || objRectA.Height <= 0 || objRectA.Right > flpSelectores.ClientSize.Width + 2)
                 {
+                    strDetalle = $"Selector fuera de rango: {arrSelectores[intI].Name} bounds={objRectA} panel={flpSelectores.ClientSize}";
                     return false;
                 }
 
@@ -617,12 +634,20 @@ namespace AudioVision.Vista
                 {
                     if (objRectA.IntersectsWith(arrSelectores[intJ].Bounds))
                     {
+                        strDetalle = $"Superposición selectores: {arrSelectores[intI].Name} ({objRectA}) con {arrSelectores[intJ].Name} ({arrSelectores[intJ].Bounds})";
                         return false;
                     }
                 }
             }
 
-            return picVisualizador.ClientSize.Width > 200 && picVisualizador.ClientSize.Height > 150;
+            if (picVisualizador.ClientSize.Width <= 200 || picVisualizador.ClientSize.Height <= 150)
+            {
+                strDetalle = $"Lienzo demasiado pequeño: {picVisualizador.ClientSize}";
+                return false;
+            }
+
+            strDetalle = "OK";
+            return true;
         }
 
         private void AbrirDialogoArchivo()

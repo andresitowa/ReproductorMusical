@@ -568,26 +568,32 @@ namespace AudioVision.Vista
             StartPosition = FormStartPosition.CenterScreen;
             Text = "AudioVision — Reproductor Musical y Visualizador en Tiempo Real";
 
+            ((System.ComponentModel.ISupportInitialize)picVisualizador).EndInit();
+            ((System.ComponentModel.ISupportInitialize)trkProgreso).EndInit();
+            ((System.ComponentModel.ISupportInitialize)trkVolumen).EndInit();
             pnlEncabezado.ResumeLayout(false);
             tlpEncabezado.ResumeLayout(false);
             tlpEncabezado.PerformLayout();
-            pnlContenedor.ResumeLayout(false);
-            tlpEquipoSonido.ResumeLayout(false);
             pnlParlanteIzquierdo.ResumeLayout(false);
             pnlUnidadCentral.ResumeLayout(false);
+            pnlUnidadCentral.PerformLayout();
             pnlParlanteDerecho.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)picVisualizador).EndInit();
-            pnlBarraInferior.ResumeLayout(false);
-            tlpControles.ResumeLayout(false);
+            tlpEquipoSonido.ResumeLayout(false);
+            tlpEquipoSonido.PerformLayout();
+            pnlContenedor.ResumeLayout(false);
+            pnlContenedor.PerformLayout();
             tlpProgreso.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)trkProgreso).EndInit();
             flpMultimedia.ResumeLayout(false);
             flpSelectores.ResumeLayout(false);
             flpSelectores.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)trkVolumen).EndInit();
             tlpEstadoContextual.ResumeLayout(false);
             tlpEstadoContextual.PerformLayout();
-            ResumeLayout(false);
+            tlpControles.ResumeLayout(false);
+            tlpControles.PerformLayout();
+            pnlBarraInferior.ResumeLayout(false);
+            pnlBarraInferior.PerformLayout();
+            ResumeLayout(true);
+            PerformLayout();
         }
     }
 }
