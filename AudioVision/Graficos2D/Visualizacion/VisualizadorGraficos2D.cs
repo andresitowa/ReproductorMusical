@@ -25,14 +25,17 @@ namespace AudioVision.Graficos2D.Visualizacion
         private readonly ParlanteVirtual2D _objParlanteIzquierdo;
         private readonly ParlanteVirtual2D _objParlanteDerecho;
         private readonly RenderizadorOndaDda _objRenderizadorOnda;
+        private readonly RenderizadorEspectro2D _objRenderizadorEspectro;
 
         private VentanaRecorte2D _objVentanaOnda = new VentanaRecorte2D(256, 20, 768, 220);
+        private VentanaRecorte2D _objVentanaEspectro = new VentanaRecorte2D(256, 240, 768, 560);
         private DatosAudio _objDatosAudioActuales = new DatosAudio();
 
         public string StrNombreModo => "AudioVision 2D - Parlantes y Algoritmos Propios";
         public ParlanteVirtual2D ObjParlanteIzquierdo => _objParlanteIzquierdo;
         public ParlanteVirtual2D ObjParlanteDerecho => _objParlanteDerecho;
         public VentanaRecorte2D ObjVentanaOnda => _objVentanaOnda;
+        public VentanaRecorte2D ObjVentanaEspectro => _objVentanaEspectro;
 
         public VisualizadorGraficos2D()
         {
@@ -49,6 +52,7 @@ namespace AudioVision.Graficos2D.Visualizacion
             _objParlanteIzquierdo = new ParlanteVirtual2D(20, 40, 220, 480, RolFrecuenciaParlante.GravesIzquierdo);
             _objParlanteDerecho = new ParlanteVirtual2D(784, 40, 220, 480, RolFrecuenciaParlante.MediosAgudosDerecho);
             _objRenderizadorOnda = new RenderizadorOndaDda();
+            _objRenderizadorEspectro = new RenderizadorEspectro2D(18);
             RecalcularRegiones(1024, 580);
         }
 
@@ -64,6 +68,7 @@ namespace AudioVision.Graficos2D.Visualizacion
 
             _objParlanteIzquierdo.Actualizar(_objDatosAudioActuales, dblDeltaSegura);
             _objParlanteDerecho.Actualizar(_objDatosAudioActuales, dblDeltaSegura);
+            _objRenderizadorEspectro.Actualizar(_objDatosAudioActuales, dblDeltaSegura);
         }
 
         public void Dibujar(Graphics grpLienzo, ParametrosRenderizado objParametros)
@@ -108,6 +113,16 @@ namespace AudioVision.Graficos2D.Visualizacion
                 objParametros.ClrColorPrimario,
                 Color.FromArgb(72, 92, 120));
 
+            _objRenderizadorEspectro.Dibujar(
+                _objLienzo,
+                _objVentanaEspectro,
+                _objPoligonos,
+                _objBresenham,
+                _objRelleno,
+                objParametros.ClrColorPrimario,
+                objParametros.ClrColorSecundario,
+                Color.FromArgb(72, 92, 120));
+
             grpLienzo.DrawImageUnscaled(_objLienzo.ObtenerBitmapActualizado(), 0, 0);
         }
 
@@ -138,6 +153,10 @@ namespace AudioVision.Graficos2D.Visualizacion
 
             int intAltoOnda = Math.Max(70, (int)((intAltoSeguro - (3 * intMargen)) * 0.42f));
             _objVentanaOnda = new VentanaRecorte2D(intCentroIzq, intMargen, intCentroDer, intMargen + intAltoOnda);
+
+            int intInicioEspectroY = _objVentanaOnda.IntYMax + intMargen;
+            int intFinEspectroY = Math.Max(intInicioEspectroY + 60, intAltoSeguro - intMargen);
+            _objVentanaEspectro = new VentanaRecorte2D(intCentroIzq, intInicioEspectroY, intCentroDer, intFinEspectroY);
         }
 
         /// <summary>
