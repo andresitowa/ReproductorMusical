@@ -23,6 +23,7 @@ namespace AudioVision.Modelo.Audio
         private EstadoReproduccion _objEstadoActual = EstadoReproduccion.SinArchivo;
         private PistaAudio? _objPistaActual;
         private float _fltVolumen = 0.75f;
+        private float _fltVolumenPrevioSilencio = 0.75f;
         private bool _blnSilenciado;
         private bool _blnDetencionManual;
         private bool _blnDesechado;
@@ -45,15 +46,89 @@ namespace AudioVision.Modelo.Audio
             {
                 lock (_objBloqueo)
                 {
-                    return _fltVolumen;
+                    return _blnSilenciado ? 0f : _fltVolumen;
                 }
             }
             set
             {
                 lock (_objBloqueo)
                 {
-                    _fltVolumen = Math.Clamp(value, 0f, 1f);
+                    float fltNuevoVolumen = Math.Clamp(value, 0f, 1f);
+                    _fltVolumen = fltNuevoVolumen;
+                    if (fltNuevoVolumen > 0f)
+                    {
+                        _fltVolumenPrevioSilencio = fltNuevoVolumen;
+                        _blnSilenciado = false;
+                    }
+                    else
+                    {
+                        _blnSilenciado = true;
+                    }
+
+                    AplicarVolumenActualSinBloqueo();
                 }
+            }
+        }
+
+        public float FltVolumenConfigurado
+        {
+            get
+            {
+                lock (_objBloqueo)
+                {
+                    return _fltVolumen;
+                }
+            }
+        }
+
+        public bool AlternarSilencio()
+        {
+            lock (_objBloqueo)
+            {
+                if (_blnSilenciado)
+                {
+                    _blnSilenciado = false;
+                    _fltVolumen = _fltVolumenPrevioSilencio > 0f ? _fltVolumenPrevioSilencio : 0.5f;
+                }
+                else
+                {
+                    if (_fltVolumen > 0f)
+                    {
+                        _fltVolumenPrevioSilencio = _fltVolumen;
+                    }
+
+                    _blnSilenciado = true;
+                }
+
+                AplicarVolumenActualSinBloqueo();
+                return _blnSilenciado;
+            }
+        }
+
+        public void EstablecerSilencio(bool blnSilenciar)
+        {
+            lock (_objBloqueo)
+            {
+                if (_blnSilenciado == blnSilenciar)
+                {
+                    return;
+                }
+            }
+
+            AlternarSilencio();
+        }
+
+        public void AjustarVolumen(float fltDelta)
+        {
+            float fltBase = FltVolumen;
+            FltVolumen = Math.Clamp(fltBase + fltDelta, 0f, 1f);
+        }
+
+        private void AplicarVolumenActualSinBloqueo()
+        {
+            if (_objLectorAudio is not null)
+            {
+                _objLectorAudio.Volume = _blnSilenciado ? 0f : _fltVolumen;
             }
         }
 
