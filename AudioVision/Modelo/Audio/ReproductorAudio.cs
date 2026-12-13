@@ -154,6 +154,42 @@ namespace AudioVision.Modelo.Audio
             }
         }
 
+        public double DblPosicionSegundos
+        {
+            get
+            {
+                lock (_objBloqueo)
+                {
+                    return _objLectorAudio?.CurrentTime.TotalSeconds ?? 0.0;
+                }
+            }
+        }
+
+        public double DblDuracionSegundos
+        {
+            get
+            {
+                lock (_objBloqueo)
+                {
+                    return _objPistaActual?.DblDuracionSegundos ?? 0.0;
+                }
+            }
+        }
+
+        public double DblProgresoNormalizado
+        {
+            get
+            {
+                double dblDuracion = DblDuracionSegundos;
+                if (dblDuracion <= 0.0)
+                {
+                    return 0.0;
+                }
+
+                return Math.Clamp(DblPosicionSegundos / dblDuracion, 0.0, 1.0);
+            }
+        }
+
         public string StrUltimoError
         {
             get
@@ -350,7 +386,37 @@ namespace AudioVision.Modelo.Audio
 
         public virtual void BuscarPosicion(double dblSegundos)
         {
-            throw new NotImplementedException("La búsqueda de posición se implementa en la siguiente etapa.");
+            ObjectDisposedException.ThrowIf(_blnDesechado, this);
+
+            lock (_objBloqueo)
+            {
+                if (_objLectorAudio is null)
+                {
+                    return;
+                }
+
+                double dblDuracion = _objLectorAudio.TotalTime.TotalSeconds;
+                double dblDestino = Math.Clamp(dblSegundos, 0.0, Math.Max(0.0, dblDuracion));
+                _objLectorAudio.CurrentTime = TimeSpan.FromSeconds(dblDestino);
+            }
+        }
+
+        public virtual void AvanzarSegundos(double dblDeltaSegundos)
+        {
+            BuscarPosicion(DblPosicionSegundos + dblDeltaSegundos);
+        }
+
+        public static string FormatearTiempo(double dblSegundos)
+        {
+            if (double.IsNaN(dblSegundos) || double.IsInfinity(dblSegundos) || dblSegundos < 0.0)
+            {
+                dblSegundos = 0.0;
+            }
+
+            TimeSpan objTiempo = TimeSpan.FromSeconds(dblSegundos);
+            return objTiempo.TotalHours >= 1.0
+                ? objTiempo.ToString(@"hh\:mm\:ss")
+                : objTiempo.ToString(@"mm\:ss");
         }
 
         public virtual DatosAudio ObtenerDatosAudioActuales()
