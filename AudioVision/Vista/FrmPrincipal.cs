@@ -36,6 +36,7 @@ namespace AudioVision.Vista
         {
             InitializeComponent();
             DoubleBuffered = true;
+            AllowDrop = true;
 
             _objControlador = new ControladorPrincipal(
                 this,
@@ -253,6 +254,51 @@ namespace AudioVision.Vista
             };
 
             picVisualizador.Resize += (_, _) => AsegurarBitmapLienzo();
+            DragEnter += AlEntrarArrastre;
+            DragDrop += AlSoltarArchivo;
+        }
+
+        private void AlEntrarArrastre(object? objRemitente, DragEventArgs objArgumentos)
+        {
+            if (objArgumentos.Data?.GetDataPresent(DataFormats.FileDrop) == true &&
+                objArgumentos.Data.GetData(DataFormats.FileDrop) is string[] arrArchivos &&
+                arrArchivos.Length > 0 &&
+                ReproductorAudio.EsExtensionSoportada(arrArchivos[0]))
+            {
+                objArgumentos.Effect = DragDropEffects.Copy;
+                MostrarMensaje("Arrastrar y soltar", "Suelta el archivo MP3 o WAV para cargarlo.");
+            }
+            else
+            {
+                objArgumentos.Effect = DragDropEffects.None;
+                MostrarMensaje("Formato no admitido", "Solo se admiten archivos MP3 y WAV.");
+            }
+        }
+
+        private void AlSoltarArchivo(object? objRemitente, DragEventArgs objArgumentos)
+        {
+            if (objArgumentos.Data?.GetData(DataFormats.FileDrop) is string[] arrArchivos)
+            {
+                ProcesarArchivosArrastrados(arrArchivos);
+            }
+        }
+
+        public bool ProcesarArchivosArrastrados(string[]? arrArchivos)
+        {
+            if (arrArchivos is null || arrArchivos.Length == 0)
+            {
+                MostrarMensaje("Arrastrar y soltar", "No se recibió ningún archivo.");
+                return false;
+            }
+
+            string strPrimerArchivo = arrArchivos[0];
+            if (!ReproductorAudio.EsExtensionSoportada(strPrimerArchivo))
+            {
+                MostrarMensaje("Formato no admitido", $"El archivo '{Path.GetFileName(strPrimerArchivo)}' no es MP3 ni WAV.");
+                return false;
+            }
+
+            return _objControlador.CargarArchivo(strPrimerArchivo);
         }
 
         private void AbrirDialogoArchivo()
