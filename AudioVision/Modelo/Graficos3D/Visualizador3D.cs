@@ -21,9 +21,11 @@ namespace AudioVision.Modelo.Graficos3D
         private DatosAudio _objDatosAudio;
         private double _dblAnguloRotacion;
         private double _dblTiempo;
+        private double _dblAnguloFiguras;
 
         public string StrNombreEscena => "AudioVision 3D - Curvas y Wireframe";
         public double DblAnguloRotacion => _dblAnguloRotacion;
+        public double DblAnguloFiguras => _dblAnguloFiguras;
 
         public Visualizador3D()
         {
@@ -44,6 +46,7 @@ namespace AudioVision.Modelo.Graficos3D
             _objDatosAudio = objDatosAudio;
             _dblTiempo += dblTiempoDelta;
             _dblAnguloRotacion += DblVelocidadRotacion * dblTiempoDelta;
+            _dblAnguloFiguras += (30 + Math.Min(objDatosAudio.FltFrecuenciaDominanteHz, 2000) / 20.0) * dblTiempoDelta;
         }
 
         // Dibuja el efecto del modo elegido en el lienzo y lo pega en el Graphics
@@ -125,6 +128,31 @@ namespace AudioVision.Modelo.Graficos3D
 
             DibujarPolilinea(lstPoligonoControl, objParametros.ClrColorAcento);
             DibujarPolilinea(lstCurva, objParametros.ClrColorPrimario);
+            DibujarPolilinea(CalcularFigura(3, _objLienzo.IntAncho * 0.15, _objLienzo.IntAlto * 0.22, dblFactorMovimiento), objParametros.ClrColorSecundario);
+            DibujarPolilinea(CalcularFigura(5, _objLienzo.IntAncho * 0.85, _objLienzo.IntAlto * 0.22, dblFactorMovimiento), objParametros.ClrColorSecundario);
+        }
+
+        // Crea un poligono regular cerrado y lo escala, rota y traslada segun el audio con Transformacion2D
+        public List<Punto2D> CalcularFigura(int intLados, double dblCentroX, double dblCentroY, double dblFactorMovimiento)
+        {
+            double dblRadio = Math.Min(_objLienzo.IntAncho, _objLienzo.IntAlto) * 0.07;
+            List<Punto2D> lstFigura = new List<Punto2D>();
+
+            for (int intI = 0; intI <= intLados; intI++)
+            {
+                double dblAngulo = 2 * Math.PI * intI / intLados - Math.PI / 2;
+                lstFigura.Add(new Punto2D(dblRadio * Math.Cos(dblAngulo), dblRadio * Math.Sin(dblAngulo)));
+            }
+
+            double dblIntensidad = 0.4 * _objDatosAudio.FltAmplitudPico + 0.6 * _objDatosAudio.FltNivelRms;
+            double dblEscala = 1 + dblIntensidad * dblFactorMovimiento;
+            double dblDx = dblRadio * 1.5 * _objDatosAudio.FltEnergiaGraves * Math.Sin(_dblTiempo * 3) * dblFactorMovimiento;
+            double dblDy = -dblRadio * _objDatosAudio.FltEnergiaAgudos * dblFactorMovimiento;
+            Punto2D objOrigen = new Punto2D(0, 0);
+
+            lstFigura = Transformacion2D.EscalarFigura(lstFigura, dblEscala, dblEscala, objOrigen);
+            lstFigura = Transformacion2D.RotarFigura(lstFigura, _dblAnguloFiguras, objOrigen);
+            return Transformacion2D.TrasladarFigura(lstFigura, dblCentroX + dblDx, dblCentroY + dblDy);
         }
 
         // Convierte los puntos al Punto2D de pantalla y los une con DDA
