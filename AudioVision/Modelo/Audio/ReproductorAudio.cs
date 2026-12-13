@@ -208,7 +208,7 @@ namespace AudioVision.Modelo.Audio
 
         public ReproductorAudio(IAnalizadorAudio? objAnalizador = null, Func<IWavePlayer>? objFabricaSalida = null)
         {
-            _objAnalizador = objAnalizador;
+            _objAnalizador = objAnalizador ?? new ProcesadorAudio();
             _objFabricaSalida = objFabricaSalida ?? (() => new WaveOut());
         }
 
@@ -427,16 +427,43 @@ namespace AudioVision.Modelo.Audio
 
         public virtual DatosAudio ObtenerDatosAudioActuales()
         {
+            DatosAudio objSnapshot;
+            EstadoReproduccion objEstado;
+            double dblPosicion;
+            double dblDuracion;
+            int intFrecuenciaMuestreo;
+
             lock (_objBloqueo)
             {
-                return new DatosAudio
+                objEstado = _objEstadoActual;
+                dblPosicion = _objLectorAudio?.CurrentTime.TotalSeconds ?? 0.0;
+                dblDuracion = _objPistaActual?.DblDuracionSegundos ?? 0.0;
+                intFrecuenciaMuestreo = _objLectorAudio?.WaveFormat.SampleRate ?? 44100;
+            }
+
+            if (objEstado == EstadoReproduccion.Reproduciendo && _objAnalizador is not null)
+            {
+                objSnapshot = _objAnalizador.ObtenerUltimoAnalisis();
+            }
+            else
+            {
+                objSnapshot = new DatosAudio
                 {
-                    ObjEstado = _objEstadoActual,
-                    IntFrecuenciaMuestreo = _objLectorAudio?.WaveFormat.SampleRate ?? 44100,
-                    DblPosicionSegundos = _objLectorAudio?.CurrentTime.TotalSeconds ?? 0.0,
-                    DblDuracionSegundos = _objPistaActual?.DblDuracionSegundos ?? 0.0
+                    ArrMuestrasOnda = new float[256],
+                    ArrEspectroFrecuencia = new float[128],
+                    ArrFrecuenciasBinsHz = Array.Empty<float>()
                 };
             }
+
+            objSnapshot.ObjEstado = objEstado;
+            objSnapshot.IntFrecuenciaMuestreo = objSnapshot.IntFrecuenciaMuestreo > 0
+                ? objSnapshot.IntFrecuenciaMuestreo
+                : intFrecuenciaMuestreo;
+            objSnapshot.DblPosicionSegundos = dblPosicion;
+            objSnapshot.DblDuracionSegundos = dblDuracion;
+
+            NotificarDatosAudio(objSnapshot);
+            return objSnapshot;
         }
 
         protected void CambiarEstado(EstadoReproduccion objNuevoEstado)
