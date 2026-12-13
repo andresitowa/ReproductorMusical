@@ -1,0 +1,118 @@
+using AudioVision.Graficos2D.Rasterizacion;
+using AudioVision.Interfaces;
+using AudioVision.Modelo.Entidades;
+using PuntoPantalla = AudioVision.Graficos2D.Entidades.Punto2D;
+
+namespace AudioVision.Modelo.Graficos3D
+{
+    /// <summary>
+    /// Visualizador de curvas y modelos Wireframe 3D dibujados a mano sobre un LienzoBitmap.
+    /// </summary>
+    public class Visualizador3D : IVisualizador3D, IDisposable
+    {
+        private const double DblDistanciaCamara = 600;
+        private const double DblVelocidadRotacion = 30;
+
+        private readonly LienzoBitmap _objLienzo;
+        private readonly AlgoritmoBresenham _objBresenham;
+        private readonly Proyeccion3D _objProyeccion;
+        private DatosAudio _objDatosAudio;
+        private double _dblAnguloRotacion;
+
+        public string StrNombreEscena => "AudioVision 3D - Curvas y Wireframe";
+        public double DblAnguloRotacion => _dblAnguloRotacion;
+
+        public Visualizador3D()
+        {
+            _objLienzo = new LienzoBitmap(1024, 580);
+            _objBresenham = new AlgoritmoBresenham();
+            _objProyeccion = new Proyeccion3D(DblDistanciaCamara, 512, 290);
+            _objDatosAudio = new DatosAudio();
+        }
+
+        public void Inicializar(int intAncho, int intAlto)
+        {
+            Redimensionar(intAncho, intAlto);
+        }
+
+        public void Actualizar(DatosAudio objDatosAudio, double dblTiempoDelta)
+        {
+            _objDatosAudio = objDatosAudio;
+            _dblAnguloRotacion += DblVelocidadRotacion * dblTiempoDelta;
+        }
+
+        // Dibuja el efecto del modo elegido en el lienzo y lo pega en el Graphics
+        public void Renderizar(Graphics grpLienzo, ParametrosRenderizado objParametros)
+        {
+            if (objParametros.IntAncho != _objLienzo.IntAncho || objParametros.IntAlto != _objLienzo.IntAlto)
+            {
+                Redimensionar(objParametros.IntAncho, objParametros.IntAlto);
+            }
+
+            _objLienzo.Limpiar(objParametros.ClrColorFondo);
+
+            switch (objParametros.ObjModoVisualizacion)
+            {
+                case ModoVisualizacion.Wireframe3D:
+                    DibujarWireframe(objParametros);
+                    break;
+            }
+
+            grpLienzo.DrawImageUnscaled(_objLienzo.ObtenerBitmapActualizado(), 0, 0);
+        }
+
+        public void ConfigurarCamara(Vector3D objPosicionCamara, Vector3D objObjetivoCamara)
+        {
+            double dblDx = objPosicionCamara.FltX - objObjetivoCamara.FltX;
+            double dblDy = objPosicionCamara.FltY - objObjetivoCamara.FltY;
+            double dblDz = objPosicionCamara.FltZ - objObjetivoCamara.FltZ;
+            _objProyeccion.DblDistancia = Math.Sqrt(dblDx * dblDx + dblDy * dblDy + dblDz * dblDz);
+        }
+
+        public void Redimensionar(int intAncho, int intAlto)
+        {
+            _objLienzo.Redimensionar(intAncho, intAlto);
+            _objProyeccion.DblCentroX = _objLienzo.IntAncho / 2.0;
+            _objProyeccion.DblCentroY = _objLienzo.IntAlto / 2.0;
+        }
+
+        private void DibujarWireframe(ParametrosRenderizado objParametros)
+        {
+            float fltTamano = Math.Min(_objLienzo.IntAncho, _objLienzo.IntAlto) * 0.35f;
+            Modelo3D objCubo = Modelo3D.CrearCubo(fltTamano);
+            Transformacion3D.RotarModeloX(objCubo, _dblAnguloRotacion * 0.5);
+            Transformacion3D.RotarModeloY(objCubo, _dblAnguloRotacion);
+            DibujarModelo(objCubo, objParametros.ClrColorPrimario);
+        }
+
+        // Proyecta los vertices del modelo y dibuja con Bresenham las aristas visibles
+        private void DibujarModelo(Modelo3D objModelo, Color clrColor)
+        {
+            List<PuntoPantalla> lstProyectados = new List<PuntoPantalla>();
+            List<bool> lstVisibles = new List<bool>();
+
+            foreach (Vector3D objVertice in objModelo.LstVertices)
+            {
+                bool blnVisible = _objProyeccion.Proyectar(objVertice, out Punto2D objPunto);
+                lstProyectados.Add(new PuntoPantalla((float)objPunto.DblX, (float)objPunto.DblY));
+                lstVisibles.Add(blnVisible);
+            }
+
+            List<(int IntIndiceInicio, int IntIndiceFin)> lstAristas = new List<(int IntIndiceInicio, int IntIndiceFin)>();
+            foreach (Arista objArista in objModelo.LstAristas)
+            {
+                if (lstVisibles[objArista.IntIndiceInicio] && lstVisibles[objArista.IntIndiceFin])
+                {
+                    lstAristas.Add((objArista.IntIndiceInicio, objArista.IntIndiceFin));
+                }
+            }
+
+            _objBresenham.DibujarAristasMalla(_objLienzo, lstProyectados, lstAristas, clrColor);
+        }
+
+        public void Dispose()
+        {
+            _objLienzo.Dispose();
+        }
+    }
+}
