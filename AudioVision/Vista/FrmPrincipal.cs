@@ -45,6 +45,7 @@ namespace AudioVision.Vista
                 objVisualizador3D ?? new VisualizadorSimulado3D());
 
             ConfigurarSelectores();
+            ConfigurarAyudasContextuales();
             ConectarEventos();
             AplicarTemaVisual(_objTemaActual);
             ActualizarEstadoReproduccion(_objControlador.ObjEstadoActual);
@@ -198,6 +199,51 @@ namespace AudioVision.Vista
             cmbTemas.ForeColor = _objTemaActual.ClrTextoPrincipal;
 
             picVisualizador.Invalidate();
+        }
+
+        private void ConfigurarAyudasContextuales()
+        {
+            tipAyuda.AutoPopDelay = 5000;
+            tipAyuda.InitialDelay = 300;
+            tipAyuda.ReshowDelay = 150;
+            tipAyuda.ShowAlways = true;
+
+            tipAyuda.SetToolTip(btnAbrir, "Abrir archivo de audio MP3 o WAV (Ctrl+O)");
+            tipAyuda.SetToolTip(btnReproducir, "Iniciar o reanudar reproducción (Espacio)");
+            tipAyuda.SetToolTip(btnPausar, "Pausar reproducción actual (Espacio)");
+            tipAyuda.SetToolTip(btnDetener, "Detener reproducción y volver al inicio (Ctrl+S)");
+            tipAyuda.SetToolTip(btnSilencio, "Silenciar o restaurar el volumen (M)");
+            tipAyuda.SetToolTip(trkVolumen, "Ajustar volumen (Flecha Arriba / Abajo)");
+            tipAyuda.SetToolTip(trkProgreso, "Navegar en la pista (Flecha Izquierda / Derecha)");
+            tipAyuda.SetToolTip(cmbEfectos, "Seleccionar efecto visual sin detener la música (Teclas 1–5)");
+            tipAyuda.SetToolTip(cmbTemas, "Cambiar paleta de colores de la interfaz y visualizaciones");
+            tipAyuda.SetToolTip(chkMovimientoReducido, "Reduce la intensidad de las animaciones y evita destellos");
+            tipAyuda.SetToolTip(picVisualizador, "Área de visualización gráfica sincronizada en tiempo real");
+
+            btnAbrir.AccessibleName = "Abrir archivo de audio";
+            btnAbrir.AccessibleDescription = "Abre el diálogo para seleccionar un archivo MP3 o WAV";
+            btnReproducir.AccessibleName = "Reproducir música";
+            btnReproducir.AccessibleDescription = "Inicia o reanuda la reproducción del archivo cargado";
+            btnPausar.AccessibleName = "Pausar música";
+            btnPausar.AccessibleDescription = "Pausa temporalmente la reproducción actual";
+            btnDetener.AccessibleName = "Detener música";
+            btnDetener.AccessibleDescription = "Detiene la reproducción y reinicia la posición";
+            btnSilencio.AccessibleName = "Alternar silencio";
+            btnSilencio.AccessibleDescription = "Silencia el audio o restaura el volumen anterior";
+            trkVolumen.AccessibleName = "Control de volumen";
+            trkVolumen.AccessibleDescription = "Nivel de volumen entre 0 y 100 por ciento";
+            trkProgreso.AccessibleName = "Barra de progreso de la canción";
+            trkProgreso.AccessibleDescription = "Muestra y permite cambiar la posición actual de reproducción";
+            cmbEfectos.AccessibleName = "Selector de efecto visual";
+            cmbEfectos.AccessibleDescription = "Elige el modo de visualización musical";
+            cmbTemas.AccessibleName = "Selector de tema de color";
+            cmbTemas.AccessibleDescription = "Elige la paleta de colores oscuros o de alto contraste";
+            chkMovimientoReducido.AccessibleName = "Modo de movimiento reducido";
+            chkMovimientoReducido.AccessibleDescription = "Atenúa animaciones rápidas para mayor comodidad visual";
+            picVisualizador.AccessibleName = "Lienzo de visualización musical";
+            picVisualizador.AccessibleDescription = "Muestra ondas, espectro, figuras, curvas y modelos 3D";
+            lblEstado.AccessibleName = "Estado actual del reproductor";
+            lblPista.AccessibleName = "Nombre de la pista cargada";
         }
 
         private void ConectarEventos()
