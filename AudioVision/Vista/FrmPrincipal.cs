@@ -46,6 +46,7 @@ namespace AudioVision.Vista
 
             ConfigurarSelectores();
             ConfigurarAyudasContextuales();
+            ConfigurarAccesibilidadYFoco();
             ConectarEventos();
             AplicarTemaVisual(_objTemaActual);
             ActualizarEstadoReproduccion(_objControlador.ObjEstadoActual);
@@ -244,6 +245,39 @@ namespace AudioVision.Vista
             picVisualizador.AccessibleDescription = "Muestra ondas, espectro, figuras, curvas y modelos 3D";
             lblEstado.AccessibleName = "Estado actual del reproductor";
             lblPista.AccessibleName = "Nombre de la pista cargada";
+        }
+
+        private void ConfigurarAccesibilidadYFoco()
+        {
+            trkProgreso.TabIndex = 0;
+            btnAbrir.TabIndex = 1;
+            btnReproducir.TabIndex = 2;
+            btnPausar.TabIndex = 3;
+            btnDetener.TabIndex = 4;
+            btnSilencio.TabIndex = 5;
+            trkVolumen.TabIndex = 6;
+            cmbEfectos.TabIndex = 7;
+            cmbTemas.TabIndex = 8;
+            chkMovimientoReducido.TabIndex = 9;
+
+            Button[] arrBotones = { btnAbrir, btnReproducir, btnPausar, btnDetener, btnSilencio };
+            foreach (Button objBoton in arrBotones)
+            {
+                objBoton.TabStop = true;
+                objBoton.Enter += (_, _) =>
+                {
+                    objBoton.FlatAppearance.BorderSize = 2;
+                    objBoton.FlatAppearance.BorderColor = _objTemaActual.ClrPrimario;
+                };
+                objBoton.Leave += (_, _) =>
+                {
+                    objBoton.FlatAppearance.BorderSize = 1;
+                    objBoton.FlatAppearance.BorderColor =
+                        objBoton == btnAbrir || objBoton == btnReproducir
+                            ? _objTemaActual.ClrPrimario
+                            : _objTemaActual.ClrBorde;
+                };
+            }
         }
 
         private void ConectarEventos()
