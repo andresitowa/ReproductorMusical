@@ -352,6 +352,7 @@ namespace AudioVision.Vista
             };
 
             picVisualizador.Resize += (_, _) => AsegurarBitmapLienzo();
+            Resize += (_, _) => AjustarDisenoPorResolucion();
             DragEnter += AlEntrarArrastre;
             DragDrop += AlSoltarArchivo;
         }
@@ -513,6 +514,69 @@ namespace AudioVision.Vista
             _blnActualizandoControles = false;
             _objControlador.CambiarModoVisualizacion(objModo);
             MostrarMensaje("Efecto", $"Modo {objModo} seleccionado mediante teclado.");
+        }
+
+        private void AjustarDisenoPorResolucion()
+        {
+            if (tlpEquipoSonido.ColumnStyles.Count < 3)
+            {
+                return;
+            }
+
+            float fltPorcentajeLateral = ClientSize.Width >= 1600
+                ? 16F
+                : ClientSize.Width <= 1050
+                    ? 20F
+                    : 18F;
+
+            tlpEquipoSonido.ColumnStyles[0].Width = fltPorcentajeLateral;
+            tlpEquipoSonido.ColumnStyles[1].Width = 100F - (fltPorcentajeLateral * 2F);
+            tlpEquipoSonido.ColumnStyles[2].Width = fltPorcentajeLateral;
+        }
+
+        /// <summary>
+        /// Verifica que los controles principales permanezcan visibles y sin superposición en el tamaño actual.
+        /// </summary>
+        public bool VerificarControlesSinSuperposicion()
+        {
+            PerformLayout();
+            Control[] arrMultimedia = { btnAbrir, btnReproducir, btnPausar, btnDetener, btnSilencio, trkVolumen, lblVolumen };
+            for (int intI = 0; intI < arrMultimedia.Length; intI++)
+            {
+                Rectangle objRectA = arrMultimedia[intI].Bounds;
+                if (objRectA.Width <= 0 || objRectA.Height <= 0 || objRectA.Right > flpMultimedia.ClientSize.Width + 2)
+                {
+                    return false;
+                }
+
+                for (int intJ = intI + 1; intJ < arrMultimedia.Length; intJ++)
+                {
+                    if (objRectA.IntersectsWith(arrMultimedia[intJ].Bounds))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            Control[] arrSelectores = { lblEfecto, cmbEfectos, lblTema, cmbTemas, chkMovimientoReducido };
+            for (int intI = 0; intI < arrSelectores.Length; intI++)
+            {
+                Rectangle objRectA = arrSelectores[intI].Bounds;
+                if (objRectA.Width <= 0 || objRectA.Height <= 0 || objRectA.Right > flpSelectores.ClientSize.Width + 2)
+                {
+                    return false;
+                }
+
+                for (int intJ = intI + 1; intJ < arrSelectores.Length; intJ++)
+                {
+                    if (objRectA.IntersectsWith(arrSelectores[intJ].Bounds))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return picVisualizador.ClientSize.Width > 200 && picVisualizador.ClientSize.Height > 150;
         }
 
         private void AbrirDialogoArchivo()
