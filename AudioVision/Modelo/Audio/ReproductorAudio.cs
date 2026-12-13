@@ -19,6 +19,7 @@ namespace AudioVision.Modelo.Audio
         private readonly IAnalizadorAudio? _objAnalizador;
         private readonly Func<IWavePlayer> _objFabricaSalida;
         private AudioFileReader? _objLectorAudio;
+        private ProveedorMuestrasCaptura? _objProveedorCaptura;
         private IWavePlayer? _objDispositivoSalida;
         private EstadoReproduccion _objEstadoActual = EstadoReproduccion.SinArchivo;
         private PistaAudio? _objPistaActual;
@@ -258,14 +259,16 @@ namespace AudioVision.Modelo.Audio
                     throw new InvalidDataException("El archivo de audio no contiene muestras válidas o está vacío.");
                 }
 
+                ProveedorMuestrasCaptura objNuevoProveedor = new ProveedorMuestrasCaptura(objNuevoLector, _objAnalizador);
                 objNuevaSalida = _objFabricaSalida();
-                objNuevaSalida.Init(objNuevoLector);
+                objNuevaSalida.Init(objNuevoProveedor);
                 objNuevaSalida.PlaybackStopped += AlDetenerseSalida;
 
                 lock (_objBloqueo)
                 {
                     LiberarRecursosAudioSinBloqueo();
                     _objLectorAudio = objNuevoLector;
+                    _objProveedorCaptura = objNuevoProveedor;
                     _objDispositivoSalida = objNuevaSalida;
                     _objLectorAudio.Volume = _blnSilenciado ? 0f : _fltVolumen;
                     _strUltimoError = string.Empty;
@@ -278,7 +281,8 @@ namespace AudioVision.Modelo.Audio
                     };
                 }
 
-                _objAnalizador?.Reiniciar();
+                _objProveedorCaptura?.ReiniciarBufer();
+            _objAnalizador?.Reiniciar();
                 CambiarEstado(EstadoReproduccion.Cargado);
             }
             catch (Exception objExcepcion)
@@ -350,6 +354,7 @@ namespace AudioVision.Modelo.Audio
                 }
             }
 
+            _objProveedorCaptura?.ReiniciarBufer();
             _objAnalizador?.Reiniciar();
 
             if (blnTieneArchivo)
@@ -379,7 +384,8 @@ namespace AudioVision.Modelo.Audio
 
             if (blnFinalizoNaturalmente)
             {
-                _objAnalizador?.Reiniciar();
+                _objProveedorCaptura?.ReiniciarBufer();
+            _objAnalizador?.Reiniciar();
                 CambiarEstado(EstadoReproduccion.Finalizado);
             }
         }
@@ -483,6 +489,8 @@ namespace AudioVision.Modelo.Audio
                 _objLectorAudio.Dispose();
                 _objLectorAudio = null;
             }
+
+            _objProveedorCaptura = null;
         }
 
         public void Dispose()
