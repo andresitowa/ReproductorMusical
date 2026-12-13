@@ -47,5 +47,19 @@ namespace AudioVision.Modelo.Curvas
 
             return new Punto2D(dblX, dblY);
         }
+
+        // Recorre t de 0 a 1 y devuelve los puntos consecutivos de la curva
+        public List<Punto2D> GenerarCurva(int intCantidadSegmentos)
+        {
+            List<Punto2D> lstPuntos = new List<Punto2D>();
+
+            for (int intI = 0; intI <= intCantidadSegmentos; intI++)
+            {
+                double dblT = (double)intI / intCantidadSegmentos;
+                lstPuntos.Add(CalcularPunto(dblT));
+            }
+
+            return lstPuntos;
+        }
     }
 }
