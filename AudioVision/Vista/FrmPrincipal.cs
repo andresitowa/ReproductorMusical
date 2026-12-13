@@ -51,7 +51,7 @@ namespace AudioVision.Vista
                 return;
             }
 
-            pnlContenedor.Invalidate();
+            picVisualizador.Invalidate();
         }
 
         public void MostrarMensaje(string strTitulo, string strMensaje)
