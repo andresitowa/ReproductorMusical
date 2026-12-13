@@ -13,6 +13,8 @@ namespace AudioVision.Modelo.Audio
         private readonly object _objBloqueo = new object();
         private readonly int _intTamanoFft;
         private readonly float[] _arrVentanaMuestras;
+        private readonly float[] _arrCoeficientesHann;
+        private readonly float[] _arrMuestrasConVentana;
         private int _intIndiceEscritura;
         private int _intFrecuenciaMuestreo = ConstantesAudioVision.IntFrecuenciaMuestreoPredeterminada;
         private float _fltAmplitudPico;
@@ -29,6 +31,48 @@ namespace AudioVision.Modelo.Audio
 
             _intTamanoFft = intTamanoFft;
             _arrVentanaMuestras = new float[_intTamanoFft];
+            _arrCoeficientesHann = GenerarCoeficientesHann(_intTamanoFft);
+            _arrMuestrasConVentana = new float[_intTamanoFft];
+        }
+
+        /// <summary>
+        /// Genera los coeficientes de la ventana Hann: w[n] = 0.5 * (1 - cos(2*pi*n / (N - 1))).
+        /// </summary>
+        public static float[] GenerarCoeficientesHann(int intLongitud)
+        {
+            if (intLongitud < 2)
+            {
+                throw new ArgumentOutOfRangeException(nameof(intLongitud), "La longitud de la ventana Hann debe ser al menos 2.");
+            }
+
+            float[] arrCoeficientes = new float[intLongitud];
+            double dblDenominador = intLongitud - 1;
+            for (int intIndice = 0; intIndice < intLongitud; intIndice++)
+            {
+                arrCoeficientes[intIndice] = (float)(0.5 * (1.0 - Math.Cos((2.0 * Math.PI * intIndice) / dblDenominador)));
+            }
+
+            return arrCoeficientes;
+        }
+
+        /// <summary>
+        /// Aplica la ventana Hann sobre un bloque de muestras de tamaño potencia de dos.
+        /// </summary>
+        public static float[] AplicarVentanaHann(ReadOnlySpan<float> arrMuestras)
+        {
+            if (arrMuestras.Length < 2)
+            {
+                return arrMuestras.ToArray();
+            }
+
+            float[] arrCoeficientes = GenerarCoeficientesHann(arrMuestras.Length);
+            float[] arrResultado = new float[arrMuestras.Length];
+            for (int intIndice = 0; intIndice < arrMuestras.Length; intIndice++)
+            {
+                arrResultado[intIndice] = arrMuestras[intIndice] * arrCoeficientes[intIndice];
+            }
+
+            return arrResultado;
         }
 
         /// <summary>
@@ -105,6 +149,11 @@ namespace AudioVision.Modelo.Audio
                 float[] arrBloqueOrdenado = ExtraerBloqueOrdenadoSinBloqueo();
                 _fltAmplitudPico = CalcularAmplitudPico(arrBloqueOrdenado);
                 _fltNivelRms = CalcularNivelRms(arrBloqueOrdenado);
+
+                for (int intIndice = 0; intIndice < _intTamanoFft; intIndice++)
+                {
+                    _arrMuestrasConVentana[intIndice] = arrBloqueOrdenado[intIndice] * _arrCoeficientesHann[intIndice];
+                }
             }
         }
 
