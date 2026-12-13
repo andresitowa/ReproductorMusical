@@ -1,15 +1,24 @@
 using AudioVision.Interfaces;
+using NAudio.Wave;
 
 namespace AudioVision.Modelo.Audio
 {
     /// <summary>
-    /// Modelo principal del reproductor musical de AudioVision.
+    /// Modelo principal del reproductor musical de AudioVision basado en NAudio.
     /// Encapsula el estado de reproducción, metadatos de pista y configuración de salida.
     /// </summary>
     public class ReproductorAudio : IReproductorAudio
     {
+        private static readonly HashSet<string> _objExtensionesSoportadas = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".mp3",
+            ".wav"
+        };
+
         private readonly object _objBloqueo = new object();
         private readonly IAnalizadorAudio? _objAnalizador;
+        private AudioFileReader? _objLectorAudio;
+        private IWavePlayer? _objDispositivoSalida;
         private EstadoReproduccion _objEstadoActual = EstadoReproduccion.SinArchivo;
         private PistaAudio? _objPistaActual;
         private float _fltVolumen = 0.75f;
@@ -88,9 +97,83 @@ namespace AudioVision.Modelo.Audio
             _objAnalizador = objAnalizador;
         }
 
+        public static bool EsExtensionSoportada(string? strRutaArchivo)
+        {
+            if (string.IsNullOrWhiteSpace(strRutaArchivo))
+            {
+                return false;
+            }
+
+            string strExtension = Path.GetExtension(strRutaArchivo);
+            return _objExtensionesSoportadas.Contains(strExtension);
+        }
+
         public virtual void CargarArchivo(string strRutaArchivo)
         {
-            throw new NotImplementedException("La carga de archivos se implementa en la siguiente etapa.");
+            ObjectDisposedException.ThrowIf(_blnDesechado, this);
+
+            if (string.IsNullOrWhiteSpace(strRutaArchivo))
+            {
+                string strMensaje = "Debe seleccionar una ruta de archivo válida.";
+                RegistrarError(strMensaje);
+                throw new ArgumentException(strMensaje, nameof(strRutaArchivo));
+            }
+
+            if (!File.Exists(strRutaArchivo))
+            {
+                string strMensaje = $"No se encontró el archivo de audio: {Path.GetFileName(strRutaArchivo)}.";
+                RegistrarError(strMensaje);
+                throw new FileNotFoundException(strMensaje, strRutaArchivo);
+            }
+
+            if (!EsExtensionSoportada(strRutaArchivo))
+            {
+                string strMensaje = "Formato no admitido. Seleccione un archivo MP3 o WAV.";
+                RegistrarError(strMensaje);
+                throw new NotSupportedException(strMensaje);
+            }
+
+            AudioFileReader? objNuevoLector = null;
+            IWavePlayer? objNuevaSalida = null;
+
+            try
+            {
+                objNuevoLector = new AudioFileReader(strRutaArchivo);
+                if (objNuevoLector.TotalTime <= TimeSpan.Zero || objNuevoLector.WaveFormat.SampleRate <= 0)
+                {
+                    throw new InvalidDataException("El archivo de audio no contiene muestras válidas o está vacío.");
+                }
+
+                objNuevaSalida = new WaveOutEvent();
+                objNuevaSalida.Init(objNuevoLector);
+
+                lock (_objBloqueo)
+                {
+                    LiberarRecursosAudioSinBloqueo();
+                    _objLectorAudio = objNuevoLector;
+                    _objDispositivoSalida = objNuevaSalida;
+                    _objLectorAudio.Volume = _blnSilenciado ? 0f : _fltVolumen;
+                    _strUltimoError = string.Empty;
+                    _objPistaActual = new PistaAudio
+                    {
+                        StrRutaArchivo = strRutaArchivo,
+                        StrTitulo = Path.GetFileNameWithoutExtension(strRutaArchivo),
+                        StrArtista = "Audio local",
+                        DblDuracionSegundos = _objLectorAudio.TotalTime.TotalSeconds
+                    };
+                }
+
+                _objAnalizador?.Reiniciar();
+                CambiarEstado(EstadoReproduccion.Cargado);
+            }
+            catch (Exception objExcepcion)
+            {
+                objNuevaSalida?.Dispose();
+                objNuevoLector?.Dispose();
+                string strMensaje = $"No se pudo cargar el archivo de audio: {objExcepcion.Message}";
+                RegistrarError(strMensaje);
+                throw new InvalidDataException(strMensaje, objExcepcion);
+            }
         }
 
         public virtual void Reproducir()
@@ -120,6 +203,8 @@ namespace AudioVision.Modelo.Audio
                 return new DatosAudio
                 {
                     ObjEstado = _objEstadoActual,
+                    IntFrecuenciaMuestreo = _objLectorAudio?.WaveFormat.SampleRate ?? 44100,
+                    DblPosicionSegundos = _objLectorAudio?.CurrentTime.TotalSeconds ?? 0.0,
                     DblDuracionSegundos = _objPistaActual?.DblDuracionSegundos ?? 0.0
                 };
             }
@@ -159,6 +244,22 @@ namespace AudioVision.Modelo.Audio
             AlOcurrirError?.Invoke(this, strMensajeError);
         }
 
+        private void LiberarRecursosAudioSinBloqueo()
+        {
+            if (_objDispositivoSalida is not null)
+            {
+                _objDispositivoSalida.Stop();
+                _objDispositivoSalida.Dispose();
+                _objDispositivoSalida = null;
+            }
+
+            if (_objLectorAudio is not null)
+            {
+                _objLectorAudio.Dispose();
+                _objLectorAudio = null;
+            }
+        }
+
         public void Dispose()
         {
             if (_blnDesechado)
@@ -166,7 +267,12 @@ namespace AudioVision.Modelo.Audio
                 return;
             }
 
-            _blnDesechado = true;
+            lock (_objBloqueo)
+            {
+                LiberarRecursosAudioSinBloqueo();
+                _blnDesechado = true;
+            }
+
             GC.SuppressFinalize(this);
         }
     }
