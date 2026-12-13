@@ -47,7 +47,7 @@
 ## Visualización y audio
 
 - **Modo `CurvasBezier`:** genera una curva Bézier de 5 puntos de control; dibuja el polígono de control, la curva, un triángulo y un pentágono.
-- **Modo `BSpline`:** genera una B-Spline de grado 3 con 8 puntos de control y dibuja su polígono de control y curva.
+- **Modo `BSpline`:** genera una B-Spline de grado 3 con 8 puntos de control; dibuja el polígono de control, la curva, un triángulo y un pentágono.
 - En ambos modos, el RMS y la amplitud pico controlan la intensidad del movimiento vertical; las energías de graves, medios y agudos modulan los puntos de control. El tiempo anima la onda.
 - Los polígonos se escalan con amplitud pico/RMS, rotan con la frecuencia dominante (limitada a 2000 Hz) y se desplazan: graves modulan el desplazamiento horizontal y agudos el vertical.
 - **Modo `Wireframe3D`:** genera un cubo y una pirámide. Graves escalan el cubo; medios escalan la pirámide y agudos su altura y oscilación en Z. RMS acerca ambos modelos y amplitud pico los desplaza verticalmente.
@@ -57,4 +57,4 @@
 
 ## Integración en la vista
 
-En `AudioVision/Vista/FrmPrincipal.cs`, el responsable de la vista debe reemplazar `new VisualizadorSimulado3D()` por `new Visualizador3D()` en las dos ubicaciones indicadas (líneas 39 y 57). La sustitución e integración en la vista corresponden a su responsable.
+`AudioVision/Vista/FrmPrincipal.cs` crea `new Visualizador3D()` y lo registra en `ControladorPrincipal`, en lugar del `VisualizadorSimulado3D` temporal. El controlador lo usa en los modos `CurvasBezier` (tecla 4), `BSpline` (selector de efectos) y `Wireframe3D` (tecla 5); en los demás modos se mantiene el visualizador 2D.
