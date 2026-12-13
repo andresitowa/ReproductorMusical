@@ -303,6 +303,122 @@ namespace AudioVision.Vista
             return _objControlador.CargarArchivo(strPrimerArchivo);
         }
 
+        protected override bool ProcessCmdKey(ref Message objMensaje, Keys objTeclas)
+        {
+            if (EstaEnControlDeEdicion())
+            {
+                return base.ProcessCmdKey(ref objMensaje, objTeclas);
+            }
+
+            if (ProcesarAtajoTeclado(objTeclas))
+            {
+                return true;
+            }
+
+            return base.ProcessCmdKey(ref objMensaje, objTeclas);
+        }
+
+        private bool EstaEnControlDeEdicion()
+        {
+            Control? objActivo = ActiveControl;
+            if (objActivo is TextBoxBase)
+            {
+                return true;
+            }
+
+            if (objActivo is ComboBox objCombo && objCombo.DroppedDown)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        public bool ProcesarAtajoTeclado(Keys objTeclas)
+        {
+            if (objTeclas == (Keys.Control | Keys.O))
+            {
+                AbrirDialogoArchivo();
+                return true;
+            }
+
+            if (objTeclas == (Keys.Control | Keys.S))
+            {
+                _objControlador.Detener();
+                return true;
+            }
+
+            if (objTeclas == Keys.Space && ActiveControl is not Button && ActiveControl is not CheckBox)
+            {
+                _objControlador.AlternarReproduccionPausa();
+                return true;
+            }
+
+            if (objTeclas == Keys.M)
+            {
+                bool blnSilenciado = _objControlador.AlternarSilencio();
+                ActualizarUiVolumen(blnSilenciado);
+                MostrarMensaje("Volumen", blnSilenciado ? "Audio silenciado." : "Audio activado.");
+                return true;
+            }
+
+            if (ActiveControl is not TrackBar)
+            {
+                if (objTeclas == Keys.Up)
+                {
+                    _objControlador.AjustarVolumen(0.05f);
+                    ActualizarUiVolumen(_objControlador.BlnSilenciado);
+                    return true;
+                }
+
+                if (objTeclas == Keys.Down)
+                {
+                    _objControlador.AjustarVolumen(-0.05f);
+                    ActualizarUiVolumen(_objControlador.BlnSilenciado);
+                    return true;
+                }
+
+                if (objTeclas == Keys.Right)
+                {
+                    _objControlador.AvanzarSegundos(5.0);
+                    return true;
+                }
+
+                if (objTeclas == Keys.Left)
+                {
+                    _objControlador.AvanzarSegundos(-5.0);
+                    return true;
+                }
+            }
+
+            ModoVisualizacion? objModoSeleccionado = objTeclas switch
+            {
+                Keys.D1 or Keys.NumPad1 => ModoVisualizacion.Espectro,
+                Keys.D2 or Keys.NumPad2 => ModoVisualizacion.Onda,
+                Keys.D3 or Keys.NumPad3 => ModoVisualizacion.Figuras,
+                Keys.D4 or Keys.NumPad4 => ModoVisualizacion.CurvasBezier,
+                Keys.D5 or Keys.NumPad5 => ModoVisualizacion.Wireframe3D,
+                _ => null
+            };
+
+            if (objModoSeleccionado.HasValue)
+            {
+                SeleccionarModoVisualizacion(objModoSeleccionado.Value);
+                return true;
+            }
+
+            return false;
+        }
+
+        public void SeleccionarModoVisualizacion(ModoVisualizacion objModo)
+        {
+            _blnActualizandoControles = true;
+            cmbEfectos.SelectedItem = objModo;
+            _blnActualizandoControles = false;
+            _objControlador.CambiarModoVisualizacion(objModo);
+            MostrarMensaje("Efecto", $"Modo {objModo} seleccionado mediante teclado.");
+        }
+
         private void AbrirDialogoArchivo()
         {
             using OpenFileDialog objDialogo = new OpenFileDialog
