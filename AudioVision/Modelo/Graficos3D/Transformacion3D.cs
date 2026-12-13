@@ -55,5 +55,23 @@ namespace AudioVision.Modelo.Graficos3D
                 objModelo.LstVertices[intI] = RotarY(objModelo.LstVertices[intI], dblAnguloGrados);
             }
         }
+
+        public static Vector3D RotarZ(Vector3D objVertice, double dblAnguloGrados)
+        {
+            double dblAnguloRadianes = dblAnguloGrados * Math.PI / 180;
+            double dblCoseno = Math.Cos(dblAnguloRadianes);
+            double dblSeno = Math.Sin(dblAnguloRadianes);
+            float fltX = (float)(objVertice.FltX * dblCoseno - objVertice.FltY * dblSeno);
+            float fltY = (float)(objVertice.FltX * dblSeno + objVertice.FltY * dblCoseno);
+            return new Vector3D(fltX, fltY, objVertice.FltZ);
+        }
+
+        public static void RotarModeloZ(Modelo3D objModelo, double dblAnguloGrados)
+        {
+            for (int intI = 0; intI < objModelo.LstVertices.Count; intI++)
+            {
+                objModelo.LstVertices[intI] = RotarZ(objModelo.LstVertices[intI], dblAnguloGrados);
+            }
+        }
     }
 }
