@@ -1,5 +1,6 @@
 using AudioVision.Graficos2D.Entidades;
 using AudioVision.Graficos2D.Rasterizacion;
+using AudioVision.Graficos2D.Recorte;
 using AudioVision.Modelo;
 
 namespace AudioVision.Graficos2D.Visualizacion
@@ -15,6 +16,7 @@ namespace AudioVision.Graficos2D.Visualizacion
             DatosAudio objDatosAudio,
             AlgoritmoDda objDda,
             ConstructorPoligonos2D objPoligonos,
+            RecortadorCohenSutherland objRecortadorLineas,
             Color clrColorOnda,
             Color clrColorMarco)
         {
@@ -23,6 +25,7 @@ namespace AudioVision.Graficos2D.Visualizacion
             ArgumentNullException.ThrowIfNull(objDatosAudio);
             ArgumentNullException.ThrowIfNull(objDda);
             ArgumentNullException.ThrowIfNull(objPoligonos);
+            ArgumentNullException.ThrowIfNull(objRecortadorLineas);
 
             // Marco del área de onda
             Poligono2D objMarco = ConstructorPoligonos2D.CrearRectangulo(
@@ -53,6 +56,12 @@ namespace AudioVision.Graficos2D.Visualizacion
                 return;
             }
 
+            VentanaRecorte2D objVentanaInterna = new VentanaRecorte2D(
+                objVentana.IntXMin + 1,
+                objVentana.IntYMin + 1,
+                objVentana.IntXMax - 1,
+                objVentana.IntYMax - 1);
+
             int intAnchoInterior = intFinX - intInicioX;
             float fltAmplitudMaxima = Math.Max(4f, (objVentana.IntAlto / 2f) - 4f);
             int intCantidadPuntos = Math.Min(arrMuestras.Length, Math.Max(2, intAnchoInterior));
@@ -68,7 +77,15 @@ namespace AudioVision.Graficos2D.Visualizacion
                 float fltXActual = intInicioX + (fltProgreso * intAnchoInterior);
                 float fltYActual = intCentroY - (arrMuestras[intIndiceMuestra] * fltAmplitudMaxima);
 
-                objDda.DibujarLinea(objLienzo, fltXAnterior, fltYAnterior, fltXActual, fltYActual, clrColorOnda);
+                float fltSegX0 = fltXAnterior;
+                float fltSegY0 = fltYAnterior;
+                float fltSegX1 = fltXActual;
+                float fltSegY1 = fltYActual;
+
+                if (objRecortadorLineas.RecortarSegmento(objVentanaInterna, ref fltSegX0, ref fltSegY0, ref fltSegX1, ref fltSegY1))
+                {
+                    objDda.DibujarLinea(objLienzo, fltSegX0, fltSegY0, fltSegX1, fltSegY1, clrColorOnda);
+                }
 
                 fltXAnterior = fltXActual;
                 fltYAnterior = fltYActual;

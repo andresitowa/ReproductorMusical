@@ -30,6 +30,7 @@ namespace AudioVision.Graficos2D.Visualizacion
         private VentanaRecorte2D _objVentanaOnda = new VentanaRecorte2D(256, 20, 768, 220);
         private VentanaRecorte2D _objVentanaEspectro = new VentanaRecorte2D(256, 240, 768, 560);
         private DatosAudio _objDatosAudioActuales = new DatosAudio();
+        private double _dblTiempoAnimacion;
 
         public string StrNombreModo => "AudioVision 2D - Parlantes y Algoritmos Propios";
         public ParlanteVirtual2D ObjParlanteIzquierdo => _objParlanteIzquierdo;
@@ -65,6 +66,7 @@ namespace AudioVision.Graficos2D.Visualizacion
         {
             _objDatosAudioActuales = objDatosAudio ?? new DatosAudio();
             double dblDeltaSegura = dblTiempoDelta > 0.0 ? dblTiempoDelta : (1.0 / 60.0);
+            _dblTiempoAnimacion += dblDeltaSegura;
 
             _objParlanteIzquierdo.Actualizar(_objDatosAudioActuales, dblDeltaSegura);
             _objParlanteDerecho.Actualizar(_objDatosAudioActuales, dblDeltaSegura);
@@ -104,12 +106,20 @@ namespace AudioVision.Graficos2D.Visualizacion
                 objParametros.ClrColorPrimario,
                 objParametros.ClrColorSecundario);
 
+            DibujarEfectosGeometricosRecortados(
+                _objLienzo,
+                _objVentanaOnda,
+                _objDatosAudioActuales,
+                objParametros.ClrColorPrimario,
+                objParametros.ClrColorSecundario);
+
             _objRenderizadorOnda.Dibujar(
                 _objLienzo,
                 _objVentanaOnda,
                 _objDatosAudioActuales,
                 _objDda,
                 _objPoligonos,
+                _objRecortadorLineas,
                 objParametros.ClrColorPrimario,
                 Color.FromArgb(72, 92, 120));
 
@@ -119,11 +129,96 @@ namespace AudioVision.Graficos2D.Visualizacion
                 _objPoligonos,
                 _objBresenham,
                 _objRelleno,
+                _objRecortadorLineas,
+                _objRecortadorPoligonos,
                 objParametros.ClrColorPrimario,
                 objParametros.ClrColorSecundario,
                 Color.FromArgb(72, 92, 120));
 
             grpLienzo.DrawImageUnscaled(_objLienzo.ObtenerBitmapActualizado(), 0, 0);
+        }
+
+        /// <summary>
+        /// Dibuja figuras poligonales animadas y rayos radiales recortados dentro de una ventana de visualización.
+        /// </summary>
+        public void DibujarEfectosGeometricosRecortados(
+            LienzoBitmap objLienzoDestino,
+            VentanaRecorte2D objVentana,
+            DatosAudio objDatos,
+            Color clrColorPrimario,
+            Color clrColorSecundario)
+        {
+            ArgumentNullException.ThrowIfNull(objLienzoDestino);
+            ArgumentNullException.ThrowIfNull(objVentana);
+            ArgumentNullException.ThrowIfNull(objDatos);
+
+            if (objVentana.IntAncho < 10 || objVentana.IntAlto < 10)
+            {
+                return;
+            }
+
+            VentanaRecorte2D objVentanaInterna = new VentanaRecorte2D(
+                objVentana.IntXMin + 1,
+                objVentana.IntYMin + 1,
+                objVentana.IntXMax - 1,
+                objVentana.IntYMax - 1);
+
+            Punto2D ptoCentro = new Punto2D(
+                objVentana.IntXMin + (objVentana.IntAncho * 0.5f),
+                objVentana.IntYMin + (objVentana.IntAlto * 0.5f));
+
+            float fltBaseRadio = Math.Min(objVentana.IntAncho, objVentana.IntAlto) * 0.34f;
+            float fltEnergia = Math.Clamp(objDatos.FltNivelRms + (objDatos.FltEnergiaGraves * 0.6f), 0f, 2.5f);
+            float fltAngulo = (float)(_dblTiempoAnimacion * 1.4);
+
+            // Polígono animado 1: hexágono reactivo (puede superar la ventana y se recorta con Sutherland-Hodgman)
+            Poligono2D objHexagono = ConstructorPoligonos2D.CrearPoligonoRegular(
+                ptoCentro,
+                fltBaseRadio * (0.75f + (fltEnergia * 0.65f)),
+                6,
+                fltAngulo,
+                Color.FromArgb(52, 82, 118));
+            Poligono2D objHexagonoRecortado = _objRecortadorPoligonos.RecortarPoligono(objHexagono, objVentanaInterna);
+            if (objHexagonoRecortado.LstVertices.Count >= 3)
+            {
+                _objPoligonos.DibujarPoligono(objLienzoDestino, objHexagonoRecortado);
+            }
+
+            // Polígono animado 2: diamante interior contra-rotatorio
+            Poligono2D objDiamante = ConstructorPoligonos2D.CrearPoligonoRegular(
+                ptoCentro,
+                fltBaseRadio * (0.45f + (Math.Clamp(objDatos.FltEnergiaAgudos, 0f, 2.0f) * 0.55f)),
+                4,
+                -fltAngulo * 1.5f,
+                clrColorSecundario);
+            Poligono2D objDiamanteRecortado = _objRecortadorPoligonos.RecortarPoligono(objDiamante, objVentanaInterna);
+            if (objDiamanteRecortado.LstVertices.Count >= 3)
+            {
+                _objPoligonos.DibujarPoligono(objLienzoDestino, objDiamanteRecortado);
+            }
+
+            // Líneas radiales de energía recortadas con Cohen-Sutherland
+            const int intCantidadRayos = 8;
+            float fltRadioRayo = fltBaseRadio * (0.85f + (fltEnergia * 0.85f));
+            for (int intRayo = 0; intRayo < intCantidadRayos; intRayo++)
+            {
+                float fltAnguloRayo = fltAngulo + (intRayo * (2f * MathF.PI / intCantidadRayos));
+                float fltX0 = ptoCentro.FltX + (MathF.Cos(fltAnguloRayo) * (fltBaseRadio * 0.25f));
+                float fltY0 = ptoCentro.FltY + (MathF.Sin(fltAnguloRayo) * (fltBaseRadio * 0.25f));
+                float fltX1 = ptoCentro.FltX + (MathF.Cos(fltAnguloRayo) * fltRadioRayo);
+                float fltY1 = ptoCentro.FltY + (MathF.Sin(fltAnguloRayo) * fltRadioRayo);
+
+                if (_objRecortadorLineas.RecortarSegmento(objVentanaInterna, ref fltX0, ref fltY0, ref fltX1, ref fltY1))
+                {
+                    _objBresenham.DibujarLinea(
+                        objLienzoDestino,
+                        (int)MathF.Round(fltX0),
+                        (int)MathF.Round(fltY0),
+                        (int)MathF.Round(fltX1),
+                        (int)MathF.Round(fltY1),
+                        Color.FromArgb(40, 110, 140));
+                }
+            }
         }
 
         public void Redimensionar(int intAncho, int intAlto)

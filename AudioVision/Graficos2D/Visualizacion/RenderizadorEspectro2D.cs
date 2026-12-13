@@ -1,5 +1,6 @@
 using AudioVision.Graficos2D.Entidades;
 using AudioVision.Graficos2D.Rasterizacion;
+using AudioVision.Graficos2D.Recorte;
 using AudioVision.Graficos2D.Relleno;
 using AudioVision.Modelo;
 
@@ -59,6 +60,8 @@ namespace AudioVision.Graficos2D.Visualizacion
             ConstructorPoligonos2D objPoligonos,
             AlgoritmoBresenham objBresenham,
             AlgoritmoFloodFill objRelleno,
+            RecortadorCohenSutherland objRecortadorLineas,
+            RecortadorSutherlandHodgman objRecortadorPoligonos,
             Color clrColorPrimario,
             Color clrColorSecundario,
             Color clrColorMarco)
@@ -68,6 +71,8 @@ namespace AudioVision.Graficos2D.Visualizacion
             ArgumentNullException.ThrowIfNull(objPoligonos);
             ArgumentNullException.ThrowIfNull(objBresenham);
             ArgumentNullException.ThrowIfNull(objRelleno);
+            ArgumentNullException.ThrowIfNull(objRecortadorLineas);
+            ArgumentNullException.ThrowIfNull(objRecortadorPoligonos);
 
             Poligono2D objMarco = ConstructorPoligonos2D.CrearRectangulo(
                 objVentana.IntXMin,
@@ -87,6 +92,12 @@ namespace AudioVision.Graficos2D.Visualizacion
             {
                 return;
             }
+
+            VentanaRecorte2D objVentanaInterna = new VentanaRecorte2D(
+                objVentana.IntXMin + 1,
+                objVentana.IntYMin + 1,
+                objVentana.IntXMax - 1,
+                objVentana.IntYMax - 1);
 
             int intEspacio = 4;
             int intAnchoBarra = Math.Max(3, (intAnchoDisponible - ((IntCantidadBarras - 1) * intEspacio)) / IntCantidadBarras);
@@ -109,25 +120,60 @@ namespace AudioVision.Graficos2D.Visualizacion
                     clrColorPrimario,
                     clrBarra);
 
-                objPoligonos.DibujarPoligono(objLienzo, objBarra);
-
-                if (intAnchoBarra >= 3 && intAltoBarra >= 3)
+                Poligono2D objBarraRecortada = objRecortadorPoligonos.RecortarPoligono(objBarra, objVentanaInterna);
+                if (objBarraRecortada.LstVertices.Count >= 3)
                 {
-                    int intSemillaX = intBarraX + (intAnchoBarra / 2);
-                    int intSemillaY = intBarraY + (intAltoBarra / 2);
-                    objRelleno.RellenarFiguraCerrada(objLienzo, intSemillaX, intSemillaY, clrBarra, clrColorPrimario);
+                    objPoligonos.DibujarPoligono(objLienzo, objBarraRecortada);
+
+                    int intAltoRecortado = CalcularAltoEnvolvente(objBarraRecortada.LstVertices);
+                    if (intAnchoBarra >= 3 && intAltoRecortado >= 3)
+                    {
+                        Punto2D ptoCentroide = objBarraRecortada.CalcularCentroide();
+                        objRelleno.RellenarFiguraCerrada(
+                            objLienzo,
+                            ptoCentroide.IntXRedondeado,
+                            ptoCentroide.IntYRedondeado,
+                            clrBarra,
+                            clrColorPrimario);
+                    }
                 }
 
-                // Indicador de pico con Bresenham
-                int intPicoY = intBaseY - Math.Max(2, (int)MathF.Round(_arrPicos[intBarra] * intAltoMaximo)) - 2;
-                objBresenham.DibujarLinea(
-                    objLienzo,
-                    intBarraX,
-                    intPicoY,
-                    intBarraX + intAnchoBarra - 1,
-                    intPicoY,
-                    clrColorSecundario);
+                // Indicador de pico recortado con Cohen-Sutherland y dibujado con Bresenham
+                float fltPicoX0 = intBarraX;
+                float fltPicoY0 = intBaseY - Math.Max(2, (int)MathF.Round(_arrPicos[intBarra] * intAltoMaximo)) - 2;
+                float fltPicoX1 = intBarraX + intAnchoBarra - 1;
+                float fltPicoY1 = fltPicoY0;
+
+                if (objRecortadorLineas.RecortarSegmento(objVentanaInterna, ref fltPicoX0, ref fltPicoY0, ref fltPicoX1, ref fltPicoY1))
+                {
+                    objBresenham.DibujarLinea(
+                        objLienzo,
+                        (int)MathF.Round(fltPicoX0),
+                        (int)MathF.Round(fltPicoY0),
+                        (int)MathF.Round(fltPicoX1),
+                        (int)MathF.Round(fltPicoY1),
+                        clrColorSecundario);
+                }
             }
+        }
+
+        private static int CalcularAltoEnvolvente(IReadOnlyList<Punto2D> lstVertices)
+        {
+            if (lstVertices.Count == 0)
+            {
+                return 0;
+            }
+
+            float fltMinY = lstVertices[0].FltY;
+            float fltMaxY = lstVertices[0].FltY;
+
+            for (int intIndice = 1; intIndice < lstVertices.Count; intIndice++)
+            {
+                fltMinY = Math.Min(fltMinY, lstVertices[intIndice].FltY);
+                fltMaxY = Math.Max(fltMaxY, lstVertices[intIndice].FltY);
+            }
+
+            return (int)MathF.Round(fltMaxY - fltMinY) + 1;
         }
 
         private float CalcularMagnitudBanda(float[] arrEspectro, int intBarra)
