@@ -237,6 +237,7 @@ namespace AudioVision.Vista
                 if (!_blnActualizandoControles && cmbEfectos.SelectedItem is ModoVisualizacion objModo)
                 {
                     _objControlador.CambiarModoVisualizacion(objModo);
+                    MostrarMensaje("Efecto", $"Visualización cambiada a {objModo} sin interrumpir la reproducción.");
                 }
             };
 
@@ -245,6 +246,7 @@ namespace AudioVision.Vista
                 if (!_blnActualizandoControles && cmbTemas.SelectedItem is TemaVisual objTema)
                 {
                     AplicarTemaVisual(objTema);
+                    MostrarMensaje("Tema", $"Paleta visual cambiada a {objTema.StrNombre}.");
                 }
             };
 
@@ -457,7 +459,12 @@ namespace AudioVision.Vista
                 return;
             }
 
-            lblMensajeContextual.Text = $"{strTitulo}: {strMensaje}";
+            bool blnEsError = strTitulo.Contains("Error", StringComparison.OrdinalIgnoreCase) ||
+                              strTitulo.Contains("no admitido", StringComparison.OrdinalIgnoreCase);
+
+            string strPrefijo = blnEsError ? "⚠" : "ℹ";
+            lblMensajeContextual.ForeColor = blnEsError ? _objTemaActual.ClrError : _objTemaActual.ClrTextoSecundario;
+            lblMensajeContextual.Text = $"{strPrefijo} {strTitulo}: {strMensaje}";
         }
 
         private static string ObtenerTextoEstado(EstadoReproduccion objEstado)
