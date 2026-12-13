@@ -125,9 +125,16 @@ namespace AudioVision.Vista
                 BlnMovimientoReducido = _objControlador.BlnMovimientoReducido
             };
 
-            using Graphics grpLienzo = Graphics.FromImage(_objBitmapLienzo);
-            _objControlador.Renderizar(grpLienzo, objParametros, _objControlador.BlnEsModo3D);
-            picVisualizador.Invalidate();
+            try
+            {
+                using Graphics grpLienzo = Graphics.FromImage(_objBitmapLienzo);
+                _objControlador.Renderizar(grpLienzo, objParametros, _objControlador.BlnEsModo3D);
+                picVisualizador.Invalidate();
+            }
+            catch (Exception objExcepcion)
+            {
+                MostrarMensaje("Aviso visual", $"No se pudo actualizar el fotograma: {objExcepcion.Message}");
+            }
         }
 
         private void ConfigurarSelectores()

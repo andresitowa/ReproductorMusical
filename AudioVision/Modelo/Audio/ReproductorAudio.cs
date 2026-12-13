@@ -299,23 +299,34 @@ namespace AudioVision.Modelo.Audio
         {
             ObjectDisposedException.ThrowIf(_blnDesechado, this);
 
-            lock (_objBloqueo)
+            try
             {
-                if (_objLectorAudio is null || _objDispositivoSalida is null)
+                lock (_objBloqueo)
                 {
-                    throw new InvalidOperationException("No hay ningún archivo de audio cargado para reproducir.");
+                    if (_objLectorAudio is null || _objDispositivoSalida is null)
+                    {
+                        throw new InvalidOperationException("No hay ningún archivo de audio cargado para reproducir.");
+                    }
+
+                    if (_objEstadoActual == EstadoReproduccion.Finalizado)
+                    {
+                        _objLectorAudio.CurrentTime = TimeSpan.Zero;
+                    }
+
+                    _blnDetencionManual = false;
+                    _objDispositivoSalida.Play();
                 }
 
-                if (_objEstadoActual == EstadoReproduccion.Finalizado)
-                {
-                    _objLectorAudio.CurrentTime = TimeSpan.Zero;
-                }
-
-                _blnDetencionManual = false;
-                _objDispositivoSalida.Play();
+                CambiarEstado(EstadoReproduccion.Reproduciendo);
             }
-
-            CambiarEstado(EstadoReproduccion.Reproduciendo);
+            catch (InvalidOperationException)
+            {
+                throw;
+            }
+            catch (Exception objExcepcion)
+            {
+                RegistrarError($"No se pudo iniciar la reproducción de audio: {objExcepcion.Message}");
+            }
         }
 
         public virtual void Pausar()
@@ -343,15 +354,23 @@ namespace AudioVision.Modelo.Audio
             ObjectDisposedException.ThrowIf(_blnDesechado, this);
 
             bool blnTieneArchivo = false;
-            lock (_objBloqueo)
+            try
             {
-                if (_objLectorAudio is not null && _objDispositivoSalida is not null)
+                lock (_objBloqueo)
                 {
-                    _blnDetencionManual = true;
-                    _objDispositivoSalida.Stop();
-                    _objLectorAudio.CurrentTime = TimeSpan.Zero;
-                    blnTieneArchivo = true;
+                    if (_objLectorAudio is not null && _objDispositivoSalida is not null)
+                    {
+                        _blnDetencionManual = true;
+                        _objDispositivoSalida.Stop();
+                        _objLectorAudio.CurrentTime = TimeSpan.Zero;
+                        blnTieneArchivo = true;
+                    }
                 }
+            }
+            catch (Exception objExcepcion)
+            {
+                RegistrarError($"Error al detener la reproducción: {objExcepcion.Message}");
+                return;
             }
 
             _objProveedorCaptura?.ReiniciarBufer();
@@ -504,19 +523,40 @@ namespace AudioVision.Modelo.Audio
         {
             if (_objDispositivoSalida is not null)
             {
-                _blnDetencionManual = true;
-                _objDispositivoSalida.PlaybackStopped -= AlDetenerseSalida;
-                _objDispositivoSalida.Stop();
-                _objDispositivoSalida.Dispose();
-                _objDispositivoSalida = null;
+                try
+                {
+                    _blnDetencionManual = true;
+                    _objDispositivoSalida.PlaybackStopped -= AlDetenerseSalida;
+                    _objDispositivoSalida.Stop();
+                    _objDispositivoSalida.Dispose();
+                }
+                catch
+                {
+                    // Se ignoran excepciones del dispositivo durante liberación para evitar bloqueos al cerrar.
+                }
+                finally
+                {
+                    _objDispositivoSalida = null;
+                }
             }
 
             if (_objLectorAudio is not null)
             {
-                _objLectorAudio.Dispose();
-                _objLectorAudio = null;
+                try
+                {
+                    _objLectorAudio.Dispose();
+                }
+                catch
+                {
+                    // Liberación segura del lector.
+                }
+                finally
+                {
+                    _objLectorAudio = null;
+                }
             }
 
+            _objProveedorCaptura?.ReiniciarBufer();
             _objProveedorCaptura = null;
         }
 
