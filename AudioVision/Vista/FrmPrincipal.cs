@@ -49,7 +49,7 @@ namespace AudioVision.Vista
 
             _objControlador = new ControladorPrincipal(
                 this,
-                objReproductor,
+                null,
                 objVisualizador2D ?? new VisualizadorSimulado2D(),
                 objVisualizador3D ?? new VisualizadorSimulado3D());
 
@@ -58,7 +58,7 @@ namespace AudioVision.Vista
             ConfigurarAccesibilidadYFoco();
             ConectarEventos();
             AplicarTemaVisual(_objTemaActual);
-            ActualizarEstadoReproduccion(_objControlador.ObjEstadoActual);
+            _objControlador.RegistrarReproductor(objReproductor);
             InicializarCicloVisual();
         }
 
@@ -673,7 +673,7 @@ namespace AudioVision.Vista
             }
 
             lblEstado.Text = $"Estado: {ObtenerTextoEstado(objEstado)}";
-            bool blnTieneArchivo = _objControlador.ObjPistaActual is not null;
+            bool blnTieneArchivo = _objControlador?.ObjPistaActual is not null;
 
             switch (objEstado)
             {
