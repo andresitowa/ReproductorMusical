@@ -275,28 +275,49 @@ namespace AudioVision.Modelo.Audio
             return Math.Clamp(fltEnergia, 0f, 1f);
         }
 
+        /// <summary>
+        /// Comprime una magnitud lineal [0, 1] mediante curva logarítmica perceptual log(1 + k*x) / log(1 + k).
+        /// Mantiene estrictamente 0 -> 0, 1 -> 1 y orden monótono.
+        /// </summary>
+        public static float ComprimirPerceptual(float fltLineal, float fltFactorLogaritmico = 18f)
+        {
+            if (fltLineal <= 0f)
+            {
+                return 0f;
+            }
+
+            float fltClamped = Math.Clamp(fltLineal, 0f, 1f);
+            float fltResultado = MathF.Log(1f + (fltFactorLogaritmico * fltClamped)) / MathF.Log(1f + fltFactorLogaritmico);
+            return Math.Clamp(fltResultado, 0f, 1f);
+        }
+
         private void ClasificarBandasSinBloqueo()
         {
-            _fltEnergiaGraves = CalcularEnergiaBanda(
+            float fltGravesCrudos = CalcularEnergiaBanda(
                 _arrMagnitudesFft,
                 _arrFrecuenciasBinsHz,
                 FltLimiteGravesMinHz,
                 FltLimiteGravesMaxHz,
                 _intFrecuenciaMuestreo);
 
-            _fltEnergiaMedios = CalcularEnergiaBanda(
+            float fltMediosCrudos = CalcularEnergiaBanda(
                 _arrMagnitudesFft,
                 _arrFrecuenciasBinsHz,
                 FltLimiteGravesMaxHz,
                 FltLimiteMediosMaxHz,
                 _intFrecuenciaMuestreo);
 
-            _fltEnergiaAgudos = CalcularEnergiaBanda(
+            float fltAgudosCrudos = CalcularEnergiaBanda(
                 _arrMagnitudesFft,
                 _arrFrecuenciasBinsHz,
                 FltLimiteMediosMaxHz,
                 FltLimiteAgudosMaxHz,
                 _intFrecuenciaMuestreo);
+
+            // Compensación perceptual de pendiente espectral natural (1/f) en música real
+            _fltEnergiaGraves = Math.Clamp(fltGravesCrudos * 1.35f, 0f, 1f);
+            _fltEnergiaMedios = Math.Clamp(fltMediosCrudos * 2.20f, 0f, 1f);
+            _fltEnergiaAgudos = Math.Clamp(fltAgudosCrudos * 3.10f, 0f, 1f);
         }
 
         private void ActualizarFrecuenciasBinsSinBloqueo()
@@ -322,7 +343,8 @@ namespace AudioVision.Modelo.Audio
                 // NAudio normaliza internamente por N; el factor 4 compensa espectro unilateral (2x) y ganancia coherente de Hann (0.5).
                 float fltFactor = intIndice == 0 ? 2f : 4f;
                 float fltMagnitud = MathF.Sqrt((fltReal * fltReal) + (fltImaginario * fltImaginario)) * fltFactor;
-                float fltNormalizada = Math.Clamp(fltMagnitud, 0f, 1f);
+                // Compresión logarítmica perceptual (preserva 0 -> 0 y monotonía) para que música real MP3/WAV sea visible en espectro y parlantes.
+                float fltNormalizada = ComprimirPerceptual(fltMagnitud, 18f);
                 _arrMagnitudesFft[intIndice] = fltNormalizada;
 
                 if (intIndice > 0 && fltMagnitud > fltMaximaMagnitud)

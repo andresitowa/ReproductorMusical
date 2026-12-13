@@ -12,12 +12,14 @@ namespace AudioVision.Vista
         private TableLayoutPanel tlpEquipoSonido = null!;
         private Panel pnlParlanteIzquierdo = null!;
         private Label lblParlanteIzquierdo = null!;
+        private PictureBox picParlanteIzquierdo = null!;
         private Label lblNivelGraves = null!;
         private ProgressBar prgGraves = null!;
         private Panel pnlUnidadCentral = null!;
         private PictureBox picVisualizador = null!;
         private Panel pnlParlanteDerecho = null!;
         private Label lblParlanteDerecho = null!;
+        private PictureBox picParlanteDerecho = null!;
         private Label lblNivelMediosAgudos = null!;
         private ProgressBar prgMediosAgudos = null!;
         private Panel pnlBarraInferior = null!;
@@ -69,12 +71,14 @@ namespace AudioVision.Vista
             tlpEquipoSonido = new TableLayoutPanel();
             pnlParlanteIzquierdo = new Panel();
             lblParlanteIzquierdo = new Label();
+            picParlanteIzquierdo = new PictureBox();
             lblNivelGraves = new Label();
             prgGraves = new ProgressBar();
             pnlUnidadCentral = new Panel();
             picVisualizador = new PictureBox();
             pnlParlanteDerecho = new Panel();
             lblParlanteDerecho = new Label();
+            picParlanteDerecho = new PictureBox();
             lblNivelMediosAgudos = new Label();
             prgMediosAgudos = new ProgressBar();
             pnlBarraInferior = new Panel();
@@ -110,7 +114,9 @@ namespace AudioVision.Vista
             pnlParlanteIzquierdo.SuspendLayout();
             pnlUnidadCentral.SuspendLayout();
             pnlParlanteDerecho.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)picParlanteIzquierdo).BeginInit();
             ((System.ComponentModel.ISupportInitialize)picVisualizador).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)picParlanteDerecho).BeginInit();
             pnlBarraInferior.SuspendLayout();
             tlpControles.SuspendLayout();
             tlpProgreso.SuspendLayout();
@@ -200,14 +206,22 @@ namespace AudioVision.Vista
             // pnlParlanteIzquierdo
             pnlParlanteIzquierdo.BackColor = Color.FromArgb(20, 23, 34);
             pnlParlanteIzquierdo.BorderStyle = BorderStyle.FixedSingle;
+            pnlParlanteIzquierdo.Controls.Add(picParlanteIzquierdo);
             pnlParlanteIzquierdo.Controls.Add(prgGraves);
             pnlParlanteIzquierdo.Controls.Add(lblNivelGraves);
             pnlParlanteIzquierdo.Controls.Add(lblParlanteIzquierdo);
             pnlParlanteIzquierdo.Dock = DockStyle.Fill;
             pnlParlanteIzquierdo.Margin = new Padding(4);
             pnlParlanteIzquierdo.Name = "pnlParlanteIzquierdo";
-            pnlParlanteIzquierdo.Padding = new Padding(10);
+            pnlParlanteIzquierdo.Padding = new Padding(8);
             pnlParlanteIzquierdo.TabIndex = 0;
+
+            // picParlanteIzquierdo
+            picParlanteIzquierdo.BackColor = Color.FromArgb(16, 18, 26);
+            picParlanteIzquierdo.Dock = DockStyle.Fill;
+            picParlanteIzquierdo.Name = "picParlanteIzquierdo";
+            picParlanteIzquierdo.SizeMode = PictureBoxSizeMode.Normal;
+            picParlanteIzquierdo.TabStop = false;
 
             // lblParlanteIzquierdo
             lblParlanteIzquierdo.Dock = DockStyle.Top;
@@ -255,14 +269,22 @@ namespace AudioVision.Vista
             // pnlParlanteDerecho
             pnlParlanteDerecho.BackColor = Color.FromArgb(20, 23, 34);
             pnlParlanteDerecho.BorderStyle = BorderStyle.FixedSingle;
+            pnlParlanteDerecho.Controls.Add(picParlanteDerecho);
             pnlParlanteDerecho.Controls.Add(prgMediosAgudos);
             pnlParlanteDerecho.Controls.Add(lblNivelMediosAgudos);
             pnlParlanteDerecho.Controls.Add(lblParlanteDerecho);
             pnlParlanteDerecho.Dock = DockStyle.Fill;
             pnlParlanteDerecho.Margin = new Padding(4);
             pnlParlanteDerecho.Name = "pnlParlanteDerecho";
-            pnlParlanteDerecho.Padding = new Padding(10);
+            pnlParlanteDerecho.Padding = new Padding(8);
             pnlParlanteDerecho.TabIndex = 2;
+
+            // picParlanteDerecho
+            picParlanteDerecho.BackColor = Color.FromArgb(16, 18, 26);
+            picParlanteDerecho.Dock = DockStyle.Fill;
+            picParlanteDerecho.Name = "picParlanteDerecho";
+            picParlanteDerecho.SizeMode = PictureBoxSizeMode.Normal;
+            picParlanteDerecho.TabStop = false;
 
             // lblParlanteDerecho
             lblParlanteDerecho.Dock = DockStyle.Top;
@@ -568,7 +590,9 @@ namespace AudioVision.Vista
             StartPosition = FormStartPosition.CenterScreen;
             Text = "AudioVision — Reproductor Musical y Visualizador en Tiempo Real";
 
+            ((System.ComponentModel.ISupportInitialize)picParlanteIzquierdo).EndInit();
             ((System.ComponentModel.ISupportInitialize)picVisualizador).EndInit();
+            ((System.ComponentModel.ISupportInitialize)picParlanteDerecho).EndInit();
             ((System.ComponentModel.ISupportInitialize)trkProgreso).EndInit();
             ((System.ComponentModel.ISupportInitialize)trkVolumen).EndInit();
             pnlEncabezado.ResumeLayout(false);
