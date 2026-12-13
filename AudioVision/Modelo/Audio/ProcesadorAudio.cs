@@ -11,6 +11,11 @@ namespace AudioVision.Modelo.Audio
     /// </summary>
     public class ProcesadorAudio : IAnalizadorAudio
     {
+        public const float FltLimiteGravesMinHz = 20f;
+        public const float FltLimiteGravesMaxHz = 250f;
+        public const float FltLimiteMediosMaxHz = 2000f;
+        public const float FltLimiteAgudosMaxHz = 20000f;
+
         private readonly object _objBloqueo = new object();
         private readonly int _intTamanoFft;
         private readonly int _intExponenteFft;
@@ -25,6 +30,9 @@ namespace AudioVision.Modelo.Audio
         private float _fltAmplitudPico;
         private float _fltNivelRms;
         private float _fltFrecuenciaDominanteHz;
+        private float _fltEnergiaGraves;
+        private float _fltEnergiaMedios;
+        private float _fltEnergiaAgudos;
 
         public int IntTamanoFft => _intTamanoFft;
 
@@ -183,6 +191,7 @@ namespace AudioVision.Modelo.Audio
                 }
 
                 CalcularFftSinBloqueo();
+                ClasificarBandasSinBloqueo();
             }
         }
 
@@ -198,7 +207,10 @@ namespace AudioVision.Modelo.Audio
                     IntFrecuenciaMuestreo = _intFrecuenciaMuestreo,
                     FltAmplitudPico = _fltAmplitudPico,
                     FltNivelRms = _fltNivelRms,
-                    FltFrecuenciaDominanteHz = _fltFrecuenciaDominanteHz
+                    FltFrecuenciaDominanteHz = _fltFrecuenciaDominanteHz,
+                    FltEnergiaGraves = _fltEnergiaGraves,
+                    FltEnergiaMedios = _fltEnergiaMedios,
+                    FltEnergiaAgudos = _fltEnergiaAgudos
                 };
             }
         }
@@ -214,7 +226,77 @@ namespace AudioVision.Modelo.Audio
                 _fltAmplitudPico = 0f;
                 _fltNivelRms = 0f;
                 _fltFrecuenciaDominanteHz = 0f;
+                _fltEnergiaGraves = 0f;
+                _fltEnergiaMedios = 0f;
+                _fltEnergiaAgudos = 0f;
             }
+        }
+
+        /// <summary>
+        /// Calcula la energía normalizada [0, 1] en un rango [fltMinHz, fltMaxHz] acotado por Nyquist (f_s / 2).
+        /// </summary>
+        public static float CalcularEnergiaBanda(
+            ReadOnlySpan<float> arrMagnitudes,
+            ReadOnlySpan<float> arrFrecuenciasHz,
+            float fltMinHz,
+            float fltMaxHz,
+            int intFrecuenciaMuestreo)
+        {
+            if (arrMagnitudes.IsEmpty || arrFrecuenciasHz.IsEmpty || intFrecuenciaMuestreo <= 0)
+            {
+                return 0f;
+            }
+
+            float fltNyquist = intFrecuenciaMuestreo * 0.5f;
+            float fltInicio = Math.Clamp(fltMinHz, 0f, fltNyquist);
+            float fltFin = Math.Clamp(fltMaxHz, fltInicio, fltNyquist);
+
+            int intLongitud = Math.Min(arrMagnitudes.Length, arrFrecuenciasHz.Length);
+            double dblSumaCuadrados = 0.0;
+            int intConteo = 0;
+
+            for (int intIndice = 1; intIndice < intLongitud; intIndice++)
+            {
+                float fltFrecuencia = arrFrecuenciasHz[intIndice];
+                if (fltFrecuencia >= fltInicio && fltFrecuencia <= fltFin)
+                {
+                    double dblMag = arrMagnitudes[intIndice];
+                    dblSumaCuadrados += dblMag * dblMag;
+                    intConteo++;
+                }
+            }
+
+            if (intConteo == 0)
+            {
+                return 0f;
+            }
+
+            float fltEnergia = (float)Math.Sqrt(dblSumaCuadrados / intConteo);
+            return Math.Clamp(fltEnergia, 0f, 1f);
+        }
+
+        private void ClasificarBandasSinBloqueo()
+        {
+            _fltEnergiaGraves = CalcularEnergiaBanda(
+                _arrMagnitudesFft,
+                _arrFrecuenciasBinsHz,
+                FltLimiteGravesMinHz,
+                FltLimiteGravesMaxHz,
+                _intFrecuenciaMuestreo);
+
+            _fltEnergiaMedios = CalcularEnergiaBanda(
+                _arrMagnitudesFft,
+                _arrFrecuenciasBinsHz,
+                FltLimiteGravesMaxHz,
+                FltLimiteMediosMaxHz,
+                _intFrecuenciaMuestreo);
+
+            _fltEnergiaAgudos = CalcularEnergiaBanda(
+                _arrMagnitudesFft,
+                _arrFrecuenciasBinsHz,
+                FltLimiteMediosMaxHz,
+                FltLimiteAgudosMaxHz,
+                _intFrecuenciaMuestreo);
         }
 
         private void ActualizarFrecuenciasBinsSinBloqueo()
