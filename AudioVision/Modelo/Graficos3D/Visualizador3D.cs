@@ -1,5 +1,6 @@
 using AudioVision.Graficos2D.Rasterizacion;
 using AudioVision.Interfaces;
+using AudioVision.Modelo.Curvas;
 using AudioVision.Modelo.Entidades;
 using PuntoPantalla = AudioVision.Graficos2D.Entidades.Punto2D;
 
@@ -15,9 +16,11 @@ namespace AudioVision.Modelo.Graficos3D
 
         private readonly LienzoBitmap _objLienzo;
         private readonly AlgoritmoBresenham _objBresenham;
+        private readonly AlgoritmoDda _objDda;
         private readonly Proyeccion3D _objProyeccion;
         private DatosAudio _objDatosAudio;
         private double _dblAnguloRotacion;
+        private double _dblTiempo;
 
         public string StrNombreEscena => "AudioVision 3D - Curvas y Wireframe";
         public double DblAnguloRotacion => _dblAnguloRotacion;
@@ -26,6 +29,7 @@ namespace AudioVision.Modelo.Graficos3D
         {
             _objLienzo = new LienzoBitmap(1024, 580);
             _objBresenham = new AlgoritmoBresenham();
+            _objDda = new AlgoritmoDda();
             _objProyeccion = new Proyeccion3D(DblDistanciaCamara, 512, 290);
             _objDatosAudio = new DatosAudio();
         }
@@ -38,6 +42,7 @@ namespace AudioVision.Modelo.Graficos3D
         public void Actualizar(DatosAudio objDatosAudio, double dblTiempoDelta)
         {
             _objDatosAudio = objDatosAudio;
+            _dblTiempo += dblTiempoDelta;
             _dblAnguloRotacion += DblVelocidadRotacion * dblTiempoDelta;
         }
 
@@ -53,6 +58,12 @@ namespace AudioVision.Modelo.Graficos3D
 
             switch (objParametros.ObjModoVisualizacion)
             {
+                case ModoVisualizacion.CurvasBezier:
+                    DibujarCurva(objParametros, true);
+                    break;
+                case ModoVisualizacion.BSpline:
+                    DibujarCurva(objParametros, false);
+                    break;
                 case ModoVisualizacion.Wireframe3D:
                     DibujarWireframe(objParametros);
                     break;
@@ -74,6 +85,58 @@ namespace AudioVision.Modelo.Graficos3D
             _objLienzo.Redimensionar(intAncho, intAlto);
             _objProyeccion.DblCentroX = _objLienzo.IntAncho / 2.0;
             _objProyeccion.DblCentroY = _objLienzo.IntAlto / 2.0;
+        }
+
+        // Calcula puntos de control que oscilan segun la amplitud, el RMS y las bandas de frecuencia
+        public List<PuntoControl> CalcularPuntosControl(int intCantidad, double dblFactorMovimiento)
+        {
+            List<PuntoControl> lstPuntos = new List<PuntoControl>();
+            float[] arrEnergias = { _objDatosAudio.FltEnergiaGraves, _objDatosAudio.FltEnergiaMedios, _objDatosAudio.FltEnergiaAgudos };
+            double dblMargen = _objLienzo.IntAncho * 0.1;
+            double dblPaso = (_objLienzo.IntAncho - 2 * dblMargen) / (intCantidad - 1);
+            double dblAlturaMaxima = _objLienzo.IntAlto * 0.4 * dblFactorMovimiento;
+            double dblIntensidad = 0.2 + 0.4 * _objDatosAudio.FltAmplitudPico + 0.4 * _objDatosAudio.FltNivelRms;
+
+            for (int intI = 0; intI < intCantidad; intI++)
+            {
+                double dblEnergia = 0.3 + 0.7 * arrEnergias[intI % 3];
+                double dblOnda = Math.Sin(_dblTiempo * 2 + intI * 1.3);
+                double dblX = dblMargen + intI * dblPaso;
+                double dblY = _objLienzo.IntAlto / 2.0 + dblAlturaMaxima * dblIntensidad * dblEnergia * dblOnda;
+                lstPuntos.Add(new PuntoControl(dblX, dblY));
+            }
+
+            return lstPuntos;
+        }
+
+        private void DibujarCurva(ParametrosRenderizado objParametros, bool blnEsBezier)
+        {
+            double dblFactorMovimiento = objParametros.BlnMovimientoReducido ? 0.5 : 1;
+            List<PuntoControl> lstPuntosControl = CalcularPuntosControl(blnEsBezier ? 5 : 8, dblFactorMovimiento);
+            List<Punto2D> lstCurva = blnEsBezier
+                ? new CurvaBezier(lstPuntosControl).GenerarCurva(100)
+                : new CurvaBSpline(lstPuntosControl, 3).GenerarCurva(100);
+
+            List<Punto2D> lstPoligonoControl = new List<Punto2D>();
+            foreach (PuntoControl objPuntoControl in lstPuntosControl)
+            {
+                lstPoligonoControl.Add(objPuntoControl.ObjPosicion);
+            }
+
+            DibujarPolilinea(lstPoligonoControl, objParametros.ClrColorAcento);
+            DibujarPolilinea(lstCurva, objParametros.ClrColorPrimario);
+        }
+
+        // Convierte los puntos al Punto2D de pantalla y los une con DDA
+        private void DibujarPolilinea(List<Punto2D> lstPuntos, Color clrColor)
+        {
+            List<PuntoPantalla> lstPuntosPantalla = new List<PuntoPantalla>();
+            foreach (Punto2D objPunto in lstPuntos)
+            {
+                lstPuntosPantalla.Add(new PuntoPantalla((float)objPunto.DblX, (float)objPunto.DblY));
+            }
+
+            _objDda.DibujarPolilinea(_objLienzo, lstPuntosPantalla, clrColor);
         }
 
         private void DibujarWireframe(ParametrosRenderizado objParametros)
