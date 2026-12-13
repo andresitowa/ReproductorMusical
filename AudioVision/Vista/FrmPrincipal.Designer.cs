@@ -4,6 +4,7 @@ namespace AudioVision.Vista
     {
         private System.ComponentModel.IContainer components = null!;
         private Panel pnlEncabezado = null!;
+        private TableLayoutPanel tlpEncabezado = null!;
         private Label lblTituloApp = null!;
         private Label lblPista = null!;
         private Label lblFps = null!;
@@ -25,7 +26,6 @@ namespace AudioVision.Vista
         private Label lblTiempoActual = null!;
         private TrackBar trkProgreso = null!;
         private Label lblTiempoTotal = null!;
-        private TableLayoutPanel tlpAcciones = null!;
         private FlowLayoutPanel flpMultimedia = null!;
         private FlowLayoutPanel flpSelectores = null!;
         private Label lblEfecto = null!;
@@ -40,7 +40,7 @@ namespace AudioVision.Vista
         private Button btnSilencio = null!;
         private TrackBar trkVolumen = null!;
         private Label lblVolumen = null!;
-        private Panel pnlEstadoContextual = null!;
+        private TableLayoutPanel tlpEstadoContextual = null!;
         private Label lblEstado = null!;
         private Label lblMensajeContextual = null!;
         private System.Windows.Forms.Timer tmrAnimacion = null!;
@@ -61,6 +61,7 @@ namespace AudioVision.Vista
         {
             components = new System.ComponentModel.Container();
             pnlEncabezado = new Panel();
+            tlpEncabezado = new TableLayoutPanel();
             lblTituloApp = new Label();
             lblPista = new Label();
             lblFps = new Label();
@@ -82,7 +83,6 @@ namespace AudioVision.Vista
             lblTiempoActual = new Label();
             trkProgreso = new TrackBar();
             lblTiempoTotal = new Label();
-            tlpAcciones = new TableLayoutPanel();
             flpMultimedia = new FlowLayoutPanel();
             flpSelectores = new FlowLayoutPanel();
             lblEfecto = new Label();
@@ -97,13 +97,14 @@ namespace AudioVision.Vista
             btnSilencio = new Button();
             trkVolumen = new TrackBar();
             lblVolumen = new Label();
-            pnlEstadoContextual = new Panel();
+            tlpEstadoContextual = new TableLayoutPanel();
             lblEstado = new Label();
             lblMensajeContextual = new Label();
             tmrAnimacion = new System.Windows.Forms.Timer(components);
             tipAyuda = new ToolTip(components);
 
             pnlEncabezado.SuspendLayout();
+            tlpEncabezado.SuspendLayout();
             pnlContenedor.SuspendLayout();
             tlpEquipoSonido.SuspendLayout();
             pnlParlanteIzquierdo.SuspendLayout();
@@ -114,53 +115,65 @@ namespace AudioVision.Vista
             tlpControles.SuspendLayout();
             tlpProgreso.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)trkProgreso).BeginInit();
-            tlpAcciones.SuspendLayout();
             flpMultimedia.SuspendLayout();
             flpSelectores.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)trkVolumen).BeginInit();
-            pnlEstadoContextual.SuspendLayout();
+            tlpEstadoContextual.SuspendLayout();
             SuspendLayout();
 
             // pnlEncabezado
             pnlEncabezado.BackColor = Color.FromArgb(22, 24, 34);
-            pnlEncabezado.Controls.Add(lblFps);
-            pnlEncabezado.Controls.Add(lblPista);
-            pnlEncabezado.Controls.Add(lblTituloApp);
+            pnlEncabezado.Controls.Add(tlpEncabezado);
             pnlEncabezado.Dock = DockStyle.Top;
             pnlEncabezado.Name = "pnlEncabezado";
-            pnlEncabezado.Padding = new Padding(16, 10, 16, 10);
-            pnlEncabezado.Size = new Size(1280, 52);
+            pnlEncabezado.Padding = new Padding(14, 8, 14, 8);
+            pnlEncabezado.Size = new Size(1280, 50);
             pnlEncabezado.TabIndex = 0;
+
+            // tlpEncabezado
+            tlpEncabezado.ColumnCount = 3;
+            tlpEncabezado.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tlpEncabezado.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tlpEncabezado.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tlpEncabezado.Controls.Add(lblTituloApp, 0, 0);
+            tlpEncabezado.Controls.Add(lblPista, 1, 0);
+            tlpEncabezado.Controls.Add(lblFps, 2, 0);
+            tlpEncabezado.Dock = DockStyle.Fill;
+            tlpEncabezado.Name = "tlpEncabezado";
+            tlpEncabezado.RowCount = 1;
+            tlpEncabezado.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             // lblTituloApp
             lblTituloApp.AutoSize = true;
+            lblTituloApp.Dock = DockStyle.Fill;
             lblTituloApp.Font = new Font("Segoe UI Semibold", 13F, FontStyle.Bold);
             lblTituloApp.ForeColor = Color.FromArgb(0, 212, 255);
-            lblTituloApp.Location = new Point(16, 12);
+            lblTituloApp.Margin = new Padding(0, 0, 16, 0);
             lblTituloApp.Name = "lblTituloApp";
             lblTituloApp.TabIndex = 0;
             lblTituloApp.Text = "AUDIOVISION";
+            lblTituloApp.TextAlign = ContentAlignment.MiddleLeft;
 
             // lblPista
-            lblPista.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             lblPista.AutoEllipsis = true;
-            lblPista.Font = new Font("Segoe UI", 10.5F, FontStyle.Regular);
+            lblPista.Dock = DockStyle.Fill;
+            lblPista.Font = new Font("Segoe UI", 10F, FontStyle.Regular);
             lblPista.ForeColor = Color.FromArgb(235, 240, 250);
-            lblPista.Location = new Point(172, 15);
             lblPista.Name = "lblPista";
-            lblPista.Size = new Size(920, 22);
             lblPista.TabIndex = 1;
             lblPista.Text = "Pista: Ninguna cargada (arrastra un archivo MP3 o WAV)";
+            lblPista.TextAlign = ContentAlignment.MiddleLeft;
 
             // lblFps
-            lblFps.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblFps.AutoSize = true;
+            lblFps.Dock = DockStyle.Fill;
             lblFps.Font = new Font("Consolas", 9.5F, FontStyle.Regular);
             lblFps.ForeColor = Color.FromArgb(180, 195, 215);
-            lblFps.Location = new Point(1165, 17);
+            lblFps.Margin = new Padding(12, 0, 0, 0);
             lblFps.Name = "lblFps";
             lblFps.TabIndex = 2;
             lblFps.Text = "FPS: --";
+            lblFps.TextAlign = ContentAlignment.MiddleRight;
 
             // pnlContenedor
             pnlContenedor.BackColor = Color.FromArgb(14, 16, 24);
@@ -282,21 +295,23 @@ namespace AudioVision.Vista
             pnlBarraInferior.Dock = DockStyle.Bottom;
             pnlBarraInferior.Name = "pnlBarraInferior";
             pnlBarraInferior.Padding = new Padding(14, 8, 14, 8);
-            pnlBarraInferior.Size = new Size(1280, 152);
+            pnlBarraInferior.Size = new Size(1280, 170);
             pnlBarraInferior.TabIndex = 2;
 
             // tlpControles
             tlpControles.ColumnCount = 1;
             tlpControles.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tlpControles.Controls.Add(tlpProgreso, 0, 0);
-            tlpControles.Controls.Add(tlpAcciones, 0, 1);
-            tlpControles.Controls.Add(pnlEstadoContextual, 0, 2);
+            tlpControles.Controls.Add(flpMultimedia, 0, 1);
+            tlpControles.Controls.Add(flpSelectores, 0, 2);
+            tlpControles.Controls.Add(tlpEstadoContextual, 0, 3);
             tlpControles.Dock = DockStyle.Fill;
             tlpControles.Name = "tlpControles";
-            tlpControles.RowCount = 3;
+            tlpControles.RowCount = 4;
+            tlpControles.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+            tlpControles.RowStyles.Add(new RowStyle(SizeType.Absolute, 46F));
             tlpControles.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
             tlpControles.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            tlpControles.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
             tlpControles.TabIndex = 0;
 
             // tlpProgreso
@@ -338,18 +353,6 @@ namespace AudioVision.Vista
             lblTiempoTotal.Text = "00:00";
             lblTiempoTotal.TextAlign = ContentAlignment.MiddleCenter;
 
-            // tlpAcciones
-            tlpAcciones.ColumnCount = 2;
-            tlpAcciones.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58F));
-            tlpAcciones.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42F));
-            tlpAcciones.Controls.Add(flpMultimedia, 0, 0);
-            tlpAcciones.Controls.Add(flpSelectores, 1, 0);
-            tlpAcciones.Dock = DockStyle.Fill;
-            tlpAcciones.Name = "tlpAcciones";
-            tlpAcciones.RowCount = 1;
-            tlpAcciones.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            tlpAcciones.TabIndex = 1;
-
             // flpMultimedia
             flpMultimedia.AutoScroll = false;
             flpMultimedia.Controls.Add(btnAbrir);
@@ -362,8 +365,8 @@ namespace AudioVision.Vista
             flpMultimedia.Dock = DockStyle.Fill;
             flpMultimedia.FlowDirection = FlowDirection.LeftToRight;
             flpMultimedia.Name = "flpMultimedia";
-            flpMultimedia.Padding = new Padding(0, 6, 0, 0);
-            flpMultimedia.TabIndex = 0;
+            flpMultimedia.Padding = new Padding(0, 4, 0, 0);
+            flpMultimedia.TabIndex = 1;
             flpMultimedia.WrapContents = false;
 
             // btnAbrir
@@ -455,16 +458,16 @@ namespace AudioVision.Vista
             lblVolumen.TextAlign = ContentAlignment.MiddleLeft;
 
             // flpSelectores
-            flpSelectores.Controls.Add(chkMovimientoReducido);
-            flpSelectores.Controls.Add(cmbTemas);
-            flpSelectores.Controls.Add(lblTema);
-            flpSelectores.Controls.Add(cmbEfectos);
             flpSelectores.Controls.Add(lblEfecto);
+            flpSelectores.Controls.Add(cmbEfectos);
+            flpSelectores.Controls.Add(lblTema);
+            flpSelectores.Controls.Add(cmbTemas);
+            flpSelectores.Controls.Add(chkMovimientoReducido);
             flpSelectores.Dock = DockStyle.Fill;
-            flpSelectores.FlowDirection = FlowDirection.RightToLeft;
+            flpSelectores.FlowDirection = FlowDirection.LeftToRight;
             flpSelectores.Name = "flpSelectores";
-            flpSelectores.Padding = new Padding(0, 8, 0, 0);
-            flpSelectores.TabIndex = 1;
+            flpSelectores.Padding = new Padding(0, 6, 0, 0);
+            flpSelectores.TabIndex = 2;
             flpSelectores.WrapContents = false;
 
             // lblEfecto
@@ -515,32 +518,38 @@ namespace AudioVision.Vista
             chkMovimientoReducido.Text = "Mov. reducido";
             chkMovimientoReducido.UseVisualStyleBackColor = true;
 
-            // pnlEstadoContextual
-            pnlEstadoContextual.Controls.Add(lblMensajeContextual);
-            pnlEstadoContextual.Controls.Add(lblEstado);
-            pnlEstadoContextual.Dock = DockStyle.Fill;
-            pnlEstadoContextual.Name = "pnlEstadoContextual";
-            pnlEstadoContextual.TabIndex = 2;
+            // tlpEstadoContextual
+            tlpEstadoContextual.ColumnCount = 2;
+            tlpEstadoContextual.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tlpEstadoContextual.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tlpEstadoContextual.Controls.Add(lblEstado, 0, 0);
+            tlpEstadoContextual.Controls.Add(lblMensajeContextual, 1, 0);
+            tlpEstadoContextual.Dock = DockStyle.Fill;
+            tlpEstadoContextual.Name = "tlpEstadoContextual";
+            tlpEstadoContextual.RowCount = 1;
+            tlpEstadoContextual.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tlpEstadoContextual.TabIndex = 3;
 
             // lblEstado
             lblEstado.AutoSize = true;
+            lblEstado.Dock = DockStyle.Fill;
             lblEstado.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
             lblEstado.ForeColor = Color.FromArgb(0, 212, 255);
-            lblEstado.Location = new Point(2, 5);
+            lblEstado.Margin = new Padding(0, 0, 16, 0);
             lblEstado.Name = "lblEstado";
             lblEstado.TabIndex = 0;
             lblEstado.Text = "Estado: Sin archivo";
+            lblEstado.TextAlign = ContentAlignment.MiddleLeft;
 
             // lblMensajeContextual
-            lblMensajeContextual.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             lblMensajeContextual.AutoEllipsis = true;
+            lblMensajeContextual.Dock = DockStyle.Fill;
             lblMensajeContextual.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
             lblMensajeContextual.ForeColor = Color.FromArgb(200, 210, 228);
-            lblMensajeContextual.Location = new Point(200, 5);
             lblMensajeContextual.Name = "lblMensajeContextual";
-            lblMensajeContextual.Size = new Size(1040, 20);
             lblMensajeContextual.TabIndex = 1;
             lblMensajeContextual.Text = "Listo. Pulsa Abrir (Ctrl+O) o arrastra un archivo MP3/WAV.";
+            lblMensajeContextual.TextAlign = ContentAlignment.MiddleLeft;
 
             // tmrAnimacion
             tmrAnimacion.Interval = 16;
@@ -560,7 +569,8 @@ namespace AudioVision.Vista
             Text = "AudioVision — Reproductor Musical y Visualizador en Tiempo Real";
 
             pnlEncabezado.ResumeLayout(false);
-            pnlEncabezado.PerformLayout();
+            tlpEncabezado.ResumeLayout(false);
+            tlpEncabezado.PerformLayout();
             pnlContenedor.ResumeLayout(false);
             tlpEquipoSonido.ResumeLayout(false);
             pnlParlanteIzquierdo.ResumeLayout(false);
@@ -571,13 +581,12 @@ namespace AudioVision.Vista
             tlpControles.ResumeLayout(false);
             tlpProgreso.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)trkProgreso).EndInit();
-            tlpAcciones.ResumeLayout(false);
             flpMultimedia.ResumeLayout(false);
             flpSelectores.ResumeLayout(false);
             flpSelectores.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)trkVolumen).EndInit();
-            pnlEstadoContextual.ResumeLayout(false);
-            pnlEstadoContextual.PerformLayout();
+            tlpEstadoContextual.ResumeLayout(false);
+            tlpEstadoContextual.PerformLayout();
             ResumeLayout(false);
         }
     }
