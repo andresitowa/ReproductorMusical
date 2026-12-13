@@ -28,6 +28,11 @@ namespace AudioVision.Vista
         private TableLayoutPanel tlpAcciones = null!;
         private FlowLayoutPanel flpMultimedia = null!;
         private FlowLayoutPanel flpSelectores = null!;
+        private Label lblEfecto = null!;
+        private ComboBox cmbEfectos = null!;
+        private Label lblTema = null!;
+        private ComboBox cmbTemas = null!;
+        private CheckBox chkMovimientoReducido = null!;
         private Button btnAbrir = null!;
         private Button btnReproducir = null!;
         private Button btnPausar = null!;
@@ -80,6 +85,11 @@ namespace AudioVision.Vista
             tlpAcciones = new TableLayoutPanel();
             flpMultimedia = new FlowLayoutPanel();
             flpSelectores = new FlowLayoutPanel();
+            lblEfecto = new Label();
+            cmbEfectos = new ComboBox();
+            lblTema = new Label();
+            cmbTemas = new ComboBox();
+            chkMovimientoReducido = new CheckBox();
             btnAbrir = new Button();
             btnReproducir = new Button();
             btnPausar = new Button();
@@ -106,6 +116,7 @@ namespace AudioVision.Vista
             ((System.ComponentModel.ISupportInitialize)trkProgreso).BeginInit();
             tlpAcciones.SuspendLayout();
             flpMultimedia.SuspendLayout();
+            flpSelectores.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)trkVolumen).BeginInit();
             pnlEstadoContextual.SuspendLayout();
             SuspendLayout();
@@ -444,12 +455,65 @@ namespace AudioVision.Vista
             lblVolumen.TextAlign = ContentAlignment.MiddleLeft;
 
             // flpSelectores
+            flpSelectores.Controls.Add(chkMovimientoReducido);
+            flpSelectores.Controls.Add(cmbTemas);
+            flpSelectores.Controls.Add(lblTema);
+            flpSelectores.Controls.Add(cmbEfectos);
+            flpSelectores.Controls.Add(lblEfecto);
             flpSelectores.Dock = DockStyle.Fill;
             flpSelectores.FlowDirection = FlowDirection.RightToLeft;
             flpSelectores.Name = "flpSelectores";
             flpSelectores.Padding = new Padding(0, 8, 0, 0);
             flpSelectores.TabIndex = 1;
             flpSelectores.WrapContents = false;
+
+            // lblEfecto
+            lblEfecto.AutoSize = true;
+            lblEfecto.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+            lblEfecto.ForeColor = Color.FromArgb(200, 210, 228);
+            lblEfecto.Margin = new Padding(8, 6, 4, 0);
+            lblEfecto.Name = "lblEfecto";
+            lblEfecto.Text = "Efecto:";
+
+            // cmbEfectos
+            cmbEfectos.BackColor = Color.FromArgb(30, 35, 50);
+            cmbEfectos.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbEfectos.FlatStyle = FlatStyle.Flat;
+            cmbEfectos.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+            cmbEfectos.ForeColor = Color.White;
+            cmbEfectos.Margin = new Padding(0, 2, 10, 0);
+            cmbEfectos.Name = "cmbEfectos";
+            cmbEfectos.Size = new Size(135, 25);
+            cmbEfectos.TabIndex = 7;
+
+            // lblTema
+            lblTema.AutoSize = true;
+            lblTema.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+            lblTema.ForeColor = Color.FromArgb(200, 210, 228);
+            lblTema.Margin = new Padding(6, 6, 4, 0);
+            lblTema.Name = "lblTema";
+            lblTema.Text = "Color:";
+
+            // cmbTemas
+            cmbTemas.BackColor = Color.FromArgb(30, 35, 50);
+            cmbTemas.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbTemas.FlatStyle = FlatStyle.Flat;
+            cmbTemas.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+            cmbTemas.ForeColor = Color.White;
+            cmbTemas.Margin = new Padding(0, 2, 10, 0);
+            cmbTemas.Name = "cmbTemas";
+            cmbTemas.Size = new Size(130, 25);
+            cmbTemas.TabIndex = 8;
+
+            // chkMovimientoReducido
+            chkMovimientoReducido.AutoSize = true;
+            chkMovimientoReducido.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+            chkMovimientoReducido.ForeColor = Color.FromArgb(220, 230, 245);
+            chkMovimientoReducido.Margin = new Padding(0, 6, 4, 0);
+            chkMovimientoReducido.Name = "chkMovimientoReducido";
+            chkMovimientoReducido.TabIndex = 9;
+            chkMovimientoReducido.Text = "Mov. reducido";
+            chkMovimientoReducido.UseVisualStyleBackColor = true;
 
             // pnlEstadoContextual
             pnlEstadoContextual.Controls.Add(lblMensajeContextual);
@@ -509,6 +573,8 @@ namespace AudioVision.Vista
             ((System.ComponentModel.ISupportInitialize)trkProgreso).EndInit();
             tlpAcciones.ResumeLayout(false);
             flpMultimedia.ResumeLayout(false);
+            flpSelectores.ResumeLayout(false);
+            flpSelectores.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)trkVolumen).EndInit();
             pnlEstadoContextual.ResumeLayout(false);
             pnlEstadoContextual.PerformLayout();
