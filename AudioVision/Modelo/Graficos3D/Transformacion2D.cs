@@ -19,5 +19,33 @@ namespace AudioVision.Modelo.Graficos3D
 
             return lstPuntosTrasladados;
         }
+
+        public static Punto2D Rotar(Punto2D objPunto, double dblAnguloGrados)
+        {
+            double dblAnguloRadianes = dblAnguloGrados * Math.PI / 180;
+            double dblCoseno = Math.Cos(dblAnguloRadianes);
+            double dblSeno = Math.Sin(dblAnguloRadianes);
+            double dblX = objPunto.DblX * dblCoseno - objPunto.DblY * dblSeno;
+            double dblY = objPunto.DblX * dblSeno + objPunto.DblY * dblCoseno;
+            return new Punto2D(dblX, dblY);
+        }
+
+        public static Punto2D RotarRespectoPunto(Punto2D objPunto, double dblAnguloGrados, Punto2D objReferencia)
+        {
+            Punto2D objPuntoTrasladado = Trasladar(objPunto, -objReferencia.DblX, -objReferencia.DblY);
+            Punto2D objPuntoRotado = Rotar(objPuntoTrasladado, dblAnguloGrados);
+            return Trasladar(objPuntoRotado, objReferencia.DblX, objReferencia.DblY);
+        }
+
+        public static List<Punto2D> RotarFigura(List<Punto2D> lstPuntos, double dblAnguloGrados, Punto2D objReferencia)
+        {
+            List<Punto2D> lstPuntosRotados = new List<Punto2D>();
+            foreach (Punto2D objPunto in lstPuntos)
+            {
+                lstPuntosRotados.Add(RotarRespectoPunto(objPunto, dblAnguloGrados, objReferencia));
+            }
+
+            return lstPuntosRotados;
+        }
     }
 }
