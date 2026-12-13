@@ -350,10 +350,68 @@ namespace AudioVision.Vista
 
             lblEstado.Text = $"Estado: {ObtenerTextoEstado(objEstado)}";
             bool blnTieneArchivo = _objControlador.ObjPistaActual is not null;
-            btnReproducir.Enabled = blnTieneArchivo && objEstado != EstadoReproduccion.Reproduciendo;
-            btnPausar.Enabled = objEstado == EstadoReproduccion.Reproduciendo;
-            btnDetener.Enabled = blnTieneArchivo && (objEstado == EstadoReproduccion.Reproduciendo || objEstado == EstadoReproduccion.Pausado);
-            trkProgreso.Enabled = blnTieneArchivo;
+
+            switch (objEstado)
+            {
+                case EstadoReproduccion.SinArchivo:
+                    btnReproducir.Enabled = false;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = false;
+                    trkProgreso.Enabled = false;
+                    lblEstado.ForeColor = _objTemaActual.ClrTextoSecundario;
+                    break;
+
+                case EstadoReproduccion.Cargado:
+                    btnReproducir.Enabled = blnTieneArchivo;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = false;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    lblEstado.ForeColor = _objTemaActual.ClrPrimario;
+                    break;
+
+                case EstadoReproduccion.Reproduciendo:
+                    btnReproducir.Enabled = false;
+                    btnPausar.Enabled = true;
+                    btnDetener.Enabled = true;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    lblEstado.ForeColor = _objTemaActual.ClrExito;
+                    break;
+
+                case EstadoReproduccion.Pausado:
+                    btnReproducir.Enabled = blnTieneArchivo;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = blnTieneArchivo;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    lblEstado.ForeColor = _objTemaActual.ClrAcento;
+                    break;
+
+                case EstadoReproduccion.Detenido:
+                    btnReproducir.Enabled = blnTieneArchivo;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = false;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    trkProgreso.Value = 0;
+                    lblTiempoActual.Text = "00:00";
+                    lblEstado.ForeColor = _objTemaActual.ClrTextoSecundario;
+                    break;
+
+                case EstadoReproduccion.Finalizado:
+                    btnReproducir.Enabled = blnTieneArchivo;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = false;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    trkProgreso.Value = trkProgreso.Maximum;
+                    lblEstado.ForeColor = _objTemaActual.ClrPrimario;
+                    break;
+
+                case EstadoReproduccion.Error:
+                    btnReproducir.Enabled = blnTieneArchivo;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = false;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    lblEstado.ForeColor = _objTemaActual.ClrError;
+                    break;
+            }
         }
 
         public void ActualizarInformacionPista(PistaAudio? objPista)
