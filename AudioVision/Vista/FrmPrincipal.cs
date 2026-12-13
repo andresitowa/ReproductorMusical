@@ -17,10 +17,12 @@ namespace AudioVision.Vista
         private readonly ControladorPrincipal _objControlador;
         private readonly Stopwatch _objCronometroFotograma = new Stopwatch();
         private Bitmap? _objBitmapLienzo;
+        private TemaVisual _objTemaActual = PaletaEstilos.TemaNeonCian;
         private bool _blnArrastrandoProgreso;
         private bool _blnActualizandoControles;
 
         public ControladorPrincipal ObjControlador => _objControlador;
+        public TemaVisual ObjTemaActual => _objTemaActual;
 
         public FrmPrincipal()
             : this(new ReproductorAudio(new ProcesadorAudio()), new VisualizadorSimulado2D(), new VisualizadorSimulado3D())
@@ -43,6 +45,7 @@ namespace AudioVision.Vista
 
             ConfigurarSelectores();
             ConectarEventos();
+            AplicarTemaVisual(_objTemaActual);
             ActualizarEstadoReproduccion(_objControlador.ObjEstadoActual);
             InicializarCicloVisual();
         }
@@ -117,10 +120,10 @@ namespace AudioVision.Vista
                 IntAncho = _objBitmapLienzo.Width,
                 IntAlto = _objBitmapLienzo.Height,
                 DblTiempoDelta = dblTiempoDelta,
-                ClrColorFondo = Color.FromArgb(16, 18, 26),
-                ClrColorPrimario = Color.FromArgb(0, 212, 255),
-                ClrColorSecundario = Color.FromArgb(255, 64, 129),
-                ClrColorAcento = Color.FromArgb(124, 77, 255),
+                ClrColorFondo = _objTemaActual.ClrFondoLienzo,
+                ClrColorPrimario = _objTemaActual.ClrPrimario,
+                ClrColorSecundario = _objTemaActual.ClrSecundario,
+                ClrColorAcento = _objTemaActual.ClrAcento,
                 ObjModoVisualizacion = _objControlador.ObjModoActual,
                 BlnMovimientoReducido = _objControlador.BlnMovimientoReducido
             };
@@ -142,7 +145,58 @@ namespace AudioVision.Vista
             _blnActualizandoControles = true;
             cmbEfectos.DataSource = Enum.GetValues<ModoVisualizacion>();
             cmbEfectos.SelectedItem = ModoVisualizacion.Combinado;
+
+            cmbTemas.DataSource = PaletaEstilos.ObtenerTemasDisponibles().ToList();
+            cmbTemas.SelectedIndex = 0;
             _blnActualizandoControles = false;
+        }
+
+        public void AplicarTemaVisual(TemaVisual objTema)
+        {
+            _objTemaActual = objTema ?? PaletaEstilos.TemaNeonCian;
+
+            BackColor = _objTemaActual.ClrFondoPrincipal;
+            pnlContenedor.BackColor = _objTemaActual.ClrFondoPrincipal;
+            pnlEncabezado.BackColor = _objTemaActual.ClrFondoPanel;
+            pnlBarraInferior.BackColor = _objTemaActual.ClrFondoPanel;
+            pnlParlanteIzquierdo.BackColor = _objTemaActual.ClrFondoPanel;
+            pnlParlanteDerecho.BackColor = _objTemaActual.ClrFondoPanel;
+            pnlUnidadCentral.BackColor = _objTemaActual.ClrFondoLienzo;
+            picVisualizador.BackColor = _objTemaActual.ClrFondoLienzo;
+
+            lblTituloApp.ForeColor = _objTemaActual.ClrPrimario;
+            lblPista.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblFps.ForeColor = _objTemaActual.ClrTextoSecundario;
+            lblParlanteIzquierdo.ForeColor = _objTemaActual.ClrPrimario;
+            lblParlanteDerecho.ForeColor = _objTemaActual.ClrSecundario;
+            lblNivelGraves.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblNivelMediosAgudos.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblTiempoActual.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblTiempoTotal.ForeColor = _objTemaActual.ClrTextoSecundario;
+            lblVolumen.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblEfecto.ForeColor = _objTemaActual.ClrTextoSecundario;
+            lblTema.ForeColor = _objTemaActual.ClrTextoSecundario;
+            lblEstado.ForeColor = _objTemaActual.ClrPrimario;
+            lblMensajeContextual.ForeColor = _objTemaActual.ClrTextoSecundario;
+            chkMovimientoReducido.ForeColor = _objTemaActual.ClrTextoPrincipal;
+
+            Button[] arrBotones = { btnAbrir, btnReproducir, btnPausar, btnDetener, btnSilencio };
+            foreach (Button objBoton in arrBotones)
+            {
+                objBoton.BackColor = _objTemaActual.ClrFondoControl;
+                objBoton.ForeColor = _objTemaActual.ClrTextoPrincipal;
+                objBoton.FlatAppearance.BorderColor = _objTemaActual.ClrBorde;
+            }
+
+            btnAbrir.FlatAppearance.BorderColor = _objTemaActual.ClrPrimario;
+            btnReproducir.FlatAppearance.BorderColor = _objTemaActual.ClrPrimario;
+
+            cmbEfectos.BackColor = _objTemaActual.ClrFondoControl;
+            cmbEfectos.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            cmbTemas.BackColor = _objTemaActual.ClrFondoControl;
+            cmbTemas.ForeColor = _objTemaActual.ClrTextoPrincipal;
+
+            picVisualizador.Invalidate();
         }
 
         private void ConectarEventos()
@@ -182,6 +236,14 @@ namespace AudioVision.Vista
                 if (!_blnActualizandoControles && cmbEfectos.SelectedItem is ModoVisualizacion objModo)
                 {
                     _objControlador.CambiarModoVisualizacion(objModo);
+                }
+            };
+
+            cmbTemas.SelectedIndexChanged += (_, _) =>
+            {
+                if (!_blnActualizandoControles && cmbTemas.SelectedItem is TemaVisual objTema)
+                {
+                    AplicarTemaVisual(objTema);
                 }
             };
 
