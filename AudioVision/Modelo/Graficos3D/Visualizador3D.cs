@@ -78,11 +78,17 @@ namespace AudioVision.Modelo.Graficos3D
 
         private void DibujarWireframe(ParametrosRenderizado objParametros)
         {
-            float fltTamano = Math.Min(_objLienzo.IntAncho, _objLienzo.IntAlto) * 0.35f;
+            float fltTamano = Math.Min(_objLienzo.IntAncho, _objLienzo.IntAlto) * 0.3f;
             Modelo3D objCubo = Modelo3D.CrearCubo(fltTamano);
             Transformacion3D.RotarModeloX(objCubo, _dblAnguloRotacion * 0.5);
             Transformacion3D.RotarModeloY(objCubo, _dblAnguloRotacion);
+            Transformacion3D.TrasladarModelo(objCubo, -fltTamano, 0, 0);
             DibujarModelo(objCubo, objParametros.ClrColorPrimario);
+
+            Modelo3D objPiramide = Modelo3D.CrearPiramide(fltTamano);
+            Transformacion3D.RotarModeloY(objPiramide, -_dblAnguloRotacion);
+            Transformacion3D.TrasladarModelo(objPiramide, fltTamano, 0, 0);
+            DibujarModelo(objPiramide, objParametros.ClrColorSecundario);
         }
 
         // Proyecta los vertices del modelo y dibuja con Bresenham las aristas visibles

@@ -55,5 +55,28 @@ namespace AudioVision.Modelo.Graficos3D
 
             return objModelo;
         }
+
+        public static Modelo3D CrearPiramide(float fltTamano)
+        {
+            float fltMitad = fltTamano / 2;
+            Modelo3D objModelo = new Modelo3D();
+
+            objModelo.AgregarVertice(-fltMitad, fltMitad, -fltMitad);
+            objModelo.AgregarVertice(fltMitad, fltMitad, -fltMitad);
+            objModelo.AgregarVertice(fltMitad, fltMitad, fltMitad);
+            objModelo.AgregarVertice(-fltMitad, fltMitad, fltMitad);
+            objModelo.AgregarVertice(0, -fltMitad, 0);
+
+            objModelo.AgregarArista(0, 1);
+            objModelo.AgregarArista(1, 2);
+            objModelo.AgregarArista(2, 3);
+            objModelo.AgregarArista(3, 0);
+            objModelo.AgregarArista(0, 4);
+            objModelo.AgregarArista(1, 4);
+            objModelo.AgregarArista(2, 4);
+            objModelo.AgregarArista(3, 4);
+
+            return objModelo;
+        }
     }
 }
