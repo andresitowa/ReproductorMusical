@@ -77,5 +77,52 @@ namespace AudioVision.Modelo.Curvas
 
             return dblIzquierda + dblDerecha;
         }
+
+        // Calcula la posicion de la curva sumando cada punto de control por su funcion base
+        public Punto2D CalcularPunto(double dblT)
+        {
+            double dblX = 0;
+            double dblY = 0;
+
+            for (int intI = 0; intI < LstPuntosControl.Count; intI++)
+            {
+                double dblBase = CalcularFuncionBase(intI, IntGrado, dblT);
+                dblX += dblBase * LstPuntosControl[intI].ObjPosicion.DblX;
+                dblY += dblBase * LstPuntosControl[intI].ObjPosicion.DblY;
+            }
+
+            return new Punto2D(dblX, dblY);
+        }
+
+        // Recorre t de 0 a 1 y devuelve los puntos consecutivos de la curva
+        public List<Punto2D> GenerarCurva(int intCantidadSegmentos)
+        {
+            List<Punto2D> lstPuntos = new List<Punto2D>();
+
+            for (int intI = 0; intI <= intCantidadSegmentos; intI++)
+            {
+                double dblT = (double)intI / intCantidadSegmentos;
+                lstPuntos.Add(CalcularPunto(dblT));
+            }
+
+            return lstPuntos;
+        }
+
+        public void CambiarPuntoControl(int intIndice, double dblX, double dblY)
+        {
+            LstPuntosControl[intIndice].ObjPosicion = new Punto2D(dblX, dblY);
+        }
+
+        public void AgregarPuntoControl(double dblX, double dblY)
+        {
+            LstPuntosControl.Add(new PuntoControl(dblX, dblY));
+            ArrNodos = GenerarVectorNodos();
+        }
+
+        public void EliminarPuntoControl(int intIndice)
+        {
+            LstPuntosControl.RemoveAt(intIndice);
+            ArrNodos = GenerarVectorNodos();
+        }
     }
 }
