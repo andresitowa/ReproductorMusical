@@ -290,7 +290,7 @@ namespace AudioVision.Vista
             int intPorcentaje = (int)Math.Round(_objControlador.FltVolumenActual * 100f);
             trkVolumen.Value = Math.Clamp(intPorcentaje, 0, 100);
             lblVolumen.Text = blnSilenciado ? "0%" : $"{intPorcentaje}%";
-            btnSilencio.Text = blnSilenciado ? "Activar" : "Silencio";
+            btnSilencio.Text = blnSilenciado ? "🔇 Activar" : "🔊 Silencio";
             _blnActualizandoControles = false;
         }
 
@@ -360,13 +360,13 @@ namespace AudioVision.Vista
         {
             return objEstado switch
             {
-                EstadoReproduccion.SinArchivo => "Sin archivo",
-                EstadoReproduccion.Cargado => "Cargado",
-                EstadoReproduccion.Reproduciendo => "Reproduciendo",
-                EstadoReproduccion.Pausado => "Pausado",
-                EstadoReproduccion.Detenido => "Detenido",
-                EstadoReproduccion.Finalizado => "Finalizado",
-                EstadoReproduccion.Error => "Error",
+                EstadoReproduccion.SinArchivo => "○ Sin archivo",
+                EstadoReproduccion.Cargado => "● Cargado",
+                EstadoReproduccion.Reproduciendo => "▶ Reproduciendo",
+                EstadoReproduccion.Pausado => "⏸ Pausado",
+                EstadoReproduccion.Detenido => "⏹ Detenido",
+                EstadoReproduccion.Finalizado => "✓ Finalizado",
+                EstadoReproduccion.Error => "⚠ Error",
                 _ => objEstado.ToString()
             };
         }

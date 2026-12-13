@@ -377,9 +377,9 @@ namespace AudioVision.Vista
             btnAbrir.ForeColor = Color.White;
             btnAbrir.Margin = new Padding(0, 0, 8, 0);
             btnAbrir.Name = "btnAbrir";
-            btnAbrir.Size = new Size(92, 36);
+            btnAbrir.Size = new Size(100, 36);
             btnAbrir.TabIndex = 1;
-            btnAbrir.Text = "Abrir";
+            btnAbrir.Text = "📂 Abrir";
             btnAbrir.UseVisualStyleBackColor = false;
 
             // btnReproducir
@@ -391,9 +391,9 @@ namespace AudioVision.Vista
             btnReproducir.ForeColor = Color.White;
             btnReproducir.Margin = new Padding(0, 0, 8, 0);
             btnReproducir.Name = "btnReproducir";
-            btnReproducir.Size = new Size(108, 36);
+            btnReproducir.Size = new Size(122, 36);
             btnReproducir.TabIndex = 2;
-            btnReproducir.Text = "Reproducir";
+            btnReproducir.Text = "▶ Reproducir";
             btnReproducir.UseVisualStyleBackColor = false;
 
             // btnPausar
@@ -405,9 +405,9 @@ namespace AudioVision.Vista
             btnPausar.ForeColor = Color.White;
             btnPausar.Margin = new Padding(0, 0, 8, 0);
             btnPausar.Name = "btnPausar";
-            btnPausar.Size = new Size(90, 36);
+            btnPausar.Size = new Size(100, 36);
             btnPausar.TabIndex = 3;
-            btnPausar.Text = "Pausar";
+            btnPausar.Text = "⏸ Pausar";
             btnPausar.UseVisualStyleBackColor = false;
 
             // btnDetener
@@ -419,9 +419,9 @@ namespace AudioVision.Vista
             btnDetener.ForeColor = Color.White;
             btnDetener.Margin = new Padding(0, 0, 12, 0);
             btnDetener.Name = "btnDetener";
-            btnDetener.Size = new Size(92, 36);
+            btnDetener.Size = new Size(106, 36);
             btnDetener.TabIndex = 4;
-            btnDetener.Text = "Detener";
+            btnDetener.Text = "⏹ Detener";
             btnDetener.UseVisualStyleBackColor = false;
 
             // btnSilencio
@@ -432,9 +432,9 @@ namespace AudioVision.Vista
             btnSilencio.ForeColor = Color.White;
             btnSilencio.Margin = new Padding(0, 0, 6, 0);
             btnSilencio.Name = "btnSilencio";
-            btnSilencio.Size = new Size(84, 36);
+            btnSilencio.Size = new Size(106, 36);
             btnSilencio.TabIndex = 5;
-            btnSilencio.Text = "Silencio";
+            btnSilencio.Text = "🔊 Silencio";
             btnSilencio.UseVisualStyleBackColor = false;
 
             // trkVolumen
