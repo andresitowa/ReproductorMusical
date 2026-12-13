@@ -8,12 +8,16 @@ namespace AudioVision.Modelo
     {
         public float[] ArrMuestrasOnda { get; set; } = Array.Empty<float>();
         public float[] ArrEspectroFrecuencia { get; set; } = Array.Empty<float>();
+        public float[] ArrFrecuenciasBinsHz { get; set; } = Array.Empty<float>();
+        public int IntFrecuenciaMuestreo { get; set; } = 44100;
+        public float FltAmplitudPico { get; set; }
         public float FltNivelRms { get; set; }
+        public float FltFrecuenciaDominanteHz { get; set; }
         public float FltEnergiaGraves { get; set; }
         public float FltEnergiaMedios { get; set; }
         public float FltEnergiaAgudos { get; set; }
         public double DblPosicionSegundos { get; set; }
         public double DblDuracionSegundos { get; set; }
-        public EstadoReproduccion ObjEstado { get; set; } = EstadoReproduccion.Detenido;
+        public EstadoReproduccion ObjEstado { get; set; } = EstadoReproduccion.SinArchivo;
     }
 }

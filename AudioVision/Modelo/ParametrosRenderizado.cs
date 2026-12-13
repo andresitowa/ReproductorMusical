@@ -11,5 +11,8 @@ namespace AudioVision.Modelo
         public Color ClrColorFondo { get; set; } = Color.FromArgb(18, 18, 24);
         public Color ClrColorPrimario { get; set; } = Color.FromArgb(0, 212, 255);
         public Color ClrColorSecundario { get; set; } = Color.FromArgb(255, 64, 129);
+        public Color ClrColorAcento { get; set; } = Color.FromArgb(124, 77, 255);
+        public ModoVisualizacion ObjModoVisualizacion { get; set; } = ModoVisualizacion.Combinado;
+        public bool BlnMovimientoReducido { get; set; }
     }
 }

@@ -1,43 +1,850 @@
+using System.Diagnostics;
 using AudioVision.Controlador;
 using AudioVision.Interfaces;
 using AudioVision.Modelo;
+using AudioVision.Modelo.Audio;
+using AudioVision.Modelo.Simulacion;
+using AudioVision.Utilidades;
 
 namespace AudioVision.Vista
 {
     /// <summary>
     /// Formulario principal de la aplicación AudioVision (Vista MVC).
+    /// Presenta los controles Windows Forms y delega toda la lógica al ControladorPrincipal.
     /// </summary>
     public partial class FrmPrincipal : Form, IVistaPrincipal
     {
         private readonly ControladorPrincipal _objControlador;
+        private readonly Stopwatch _objCronometroFotograma = new Stopwatch();
+        private readonly Stopwatch _objCronometroFps = new Stopwatch();
+        private readonly ParametrosRenderizado _objParametrosRenderizado = new ParametrosRenderizado();
+        private Bitmap? _objBitmapLienzo;
+        private TemaVisual _objTemaActual = PaletaEstilos.TemaNeonCian;
+        private float _fltGravesSuavizado;
+        private float _fltMediosAgudosSuavizado;
+        private int _intConteoFotogramas;
+        private double _dblFpsActuales;
+        private bool _blnRenderizando;
+        private bool _blnArrastrandoProgreso;
+        private bool _blnActualizandoControles;
+
+        public ControladorPrincipal ObjControlador => _objControlador;
+        public TemaVisual ObjTemaActual => _objTemaActual;
+        public double DblFpsActuales => _dblFpsActuales;
 
         public FrmPrincipal()
+            : this(new ReproductorAudio(new ProcesadorAudio()), new VisualizadorSimulado2D(), new VisualizadorSimulado3D())
+        {
+        }
+
+        public FrmPrincipal(
+            IReproductorAudio objReproductor,
+            IVisualizador2D? objVisualizador2D = null,
+            IVisualizador3D? objVisualizador3D = null)
         {
             InitializeComponent();
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             DoubleBuffered = true;
-            _objControlador = new ControladorPrincipal(this);
+            AllowDrop = true;
+
+            _objControlador = new ControladorPrincipal(
+                this,
+                null,
+                objVisualizador2D ?? new VisualizadorSimulado2D(),
+                objVisualizador3D ?? new VisualizadorSimulado3D());
+
+            ConfigurarSelectores();
+            ConfigurarAyudasContextuales();
+            ConfigurarAccesibilidadYFoco();
+            ConectarEventos();
+            AplicarTemaVisual(_objTemaActual);
+            _objControlador.RegistrarReproductor(objReproductor);
+            InicializarCicloVisual();
+        }
+
+        private void InicializarCicloVisual()
+        {
+            AsegurarBitmapLienzo();
+            _objCronometroFotograma.Restart();
+            _objCronometroFps.Restart();
+            tmrAnimacion.Tick += AlAvanzarFotograma;
+            tmrAnimacion.Start();
+        }
+
+        private void AlAvanzarFotograma(object? objRemitente, EventArgs objArgumentos)
+        {
+            if (_blnRenderizando || IsDisposed)
+            {
+                return;
+            }
+
+            _blnRenderizando = true;
+            try
+            {
+                double dblDelta = Math.Max(0.001, _objCronometroFotograma.Elapsed.TotalSeconds);
+                _objCronometroFotograma.Restart();
+
+                _objControlador.ActualizarFotograma(dblDelta);
+                DatosAudio objDatos = _objControlador.ObjUltimoSnapshot;
+                ActualizarIndicadoresAudio(objDatos);
+                RenderizarEnBitmap(dblDelta);
+                ActualizarMedicionFps();
+            }
+            finally
+            {
+                _blnRenderizando = false;
+            }
+        }
+
+        private void ActualizarMedicionFps()
+        {
+            _intConteoFotogramas++;
+            double dblSegundos = _objCronometroFps.Elapsed.TotalSeconds;
+            if (dblSegundos < 0.5)
+            {
+                return;
+            }
+
+            _dblFpsActuales = _intConteoFotogramas / dblSegundos;
+            _intConteoFotogramas = 0;
+            _objCronometroFps.Restart();
+            lblFps.Text = $"FPS: {_dblFpsActuales:F1}";
+
+            if (!_objControlador.BlnMovimientoReducido)
+            {
+                if (_dblFpsActuales < 24.0 && tmrAnimacion.Interval < 33)
+                {
+                    tmrAnimacion.Interval = 33;
+                }
+                else if (_dblFpsActuales >= 45.0 && tmrAnimacion.Interval > 16)
+                {
+                    tmrAnimacion.Interval = 16;
+                }
+            }
+        }
+
+        private void ActualizarIndicadoresAudio(DatosAudio objDatos)
+        {
+            if (!_blnArrastrandoProgreso && objDatos.DblDuracionSegundos > 0.0)
+            {
+                double dblProgreso = Math.Clamp(objDatos.DblPosicionSegundos / objDatos.DblDuracionSegundos, 0.0, 1.0);
+                int intValor = (int)Math.Round(dblProgreso * trkProgreso.Maximum);
+                trkProgreso.Value = Math.Clamp(intValor, trkProgreso.Minimum, trkProgreso.Maximum);
+                lblTiempoActual.Text = ReproductorAudio.FormatearTiempo(objDatos.DblPosicionSegundos);
+                lblTiempoTotal.Text = ReproductorAudio.FormatearTiempo(objDatos.DblDuracionSegundos);
+            }
+
+            float fltFactor = _objControlador.BlnMovimientoReducido ? 0.6f : 1.0f;
+            float fltSuavizado = _objControlador.BlnMovimientoReducido ? 0.18f : 0.65f;
+            float fltObjetivoGraves = objDatos.FltEnergiaGraves * 100f * fltFactor;
+            float fltObjetivoMediosAgudos = ((objDatos.FltEnergiaMedios + objDatos.FltEnergiaAgudos) * 0.5f) * 100f * fltFactor;
+
+            _fltGravesSuavizado += (fltObjetivoGraves - _fltGravesSuavizado) * fltSuavizado;
+            _fltMediosAgudosSuavizado += (fltObjetivoMediosAgudos - _fltMediosAgudosSuavizado) * fltSuavizado;
+
+            int intGraves = Math.Clamp((int)Math.Round(_fltGravesSuavizado), 0, 100);
+            int intMediosAgudos = Math.Clamp((int)Math.Round(_fltMediosAgudosSuavizado), 0, 100);
+
+            prgGraves.Value = intGraves;
+            lblNivelGraves.Text = $"Nivel: {intGraves}%";
+            prgMediosAgudos.Value = intMediosAgudos;
+            lblNivelMediosAgudos.Text = $"Nivel: {intMediosAgudos}%";
+        }
+
+        private void AsegurarBitmapLienzo()
+        {
+            int intAncho = Math.Max(1, picVisualizador.ClientSize.Width);
+            int intAlto = Math.Max(1, picVisualizador.ClientSize.Height);
+
+            if (_objBitmapLienzo is not null && _objBitmapLienzo.Width == intAncho && _objBitmapLienzo.Height == intAlto)
+            {
+                return;
+            }
+
+            Bitmap? objAnterior = _objBitmapLienzo;
+            _objBitmapLienzo = new Bitmap(intAncho, intAlto, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            picVisualizador.Image = _objBitmapLienzo;
+            objAnterior?.Dispose();
+            _objControlador.RedimensionarLienzo(intAncho, intAlto);
+        }
+
+        private void RenderizarEnBitmap(double dblTiempoDelta)
+        {
+            AsegurarBitmapLienzo();
+            if (_objBitmapLienzo is null)
+            {
+                return;
+            }
+
+            _objParametrosRenderizado.IntAncho = _objBitmapLienzo.Width;
+            _objParametrosRenderizado.IntAlto = _objBitmapLienzo.Height;
+            _objParametrosRenderizado.DblTiempoDelta = dblTiempoDelta;
+            _objParametrosRenderizado.ClrColorFondo = _objTemaActual.ClrFondoLienzo;
+            _objParametrosRenderizado.ClrColorPrimario = _objTemaActual.ClrPrimario;
+            _objParametrosRenderizado.ClrColorSecundario = _objTemaActual.ClrSecundario;
+            _objParametrosRenderizado.ClrColorAcento = _objTemaActual.ClrAcento;
+            _objParametrosRenderizado.ObjModoVisualizacion = _objControlador.ObjModoActual;
+            _objParametrosRenderizado.BlnMovimientoReducido = _objControlador.BlnMovimientoReducido;
+
+            try
+            {
+                using Graphics grpLienzo = Graphics.FromImage(_objBitmapLienzo);
+                _objControlador.Renderizar(grpLienzo, _objParametrosRenderizado, _objControlador.BlnEsModo3D);
+                picVisualizador.Invalidate();
+            }
+            catch (Exception objExcepcion)
+            {
+                MostrarMensaje("Aviso visual", $"No se pudo actualizar el fotograma: {objExcepcion.Message}");
+            }
+        }
+
+        private void ConfigurarSelectores()
+        {
+            _blnActualizandoControles = true;
+            cmbEfectos.DataSource = Enum.GetValues<ModoVisualizacion>();
+            cmbEfectos.SelectedItem = ModoVisualizacion.Combinado;
+
+            cmbTemas.DataSource = PaletaEstilos.ObtenerTemasDisponibles().ToList();
+            cmbTemas.SelectedIndex = 0;
+            _blnActualizandoControles = false;
+        }
+
+        public void AplicarTemaVisual(TemaVisual objTema)
+        {
+            _objTemaActual = objTema ?? PaletaEstilos.TemaNeonCian;
+
+            BackColor = _objTemaActual.ClrFondoPrincipal;
+            pnlContenedor.BackColor = _objTemaActual.ClrFondoPrincipal;
+            pnlEncabezado.BackColor = _objTemaActual.ClrFondoPanel;
+            pnlBarraInferior.BackColor = _objTemaActual.ClrFondoPanel;
+            pnlParlanteIzquierdo.BackColor = _objTemaActual.ClrFondoPanel;
+            pnlParlanteDerecho.BackColor = _objTemaActual.ClrFondoPanel;
+            pnlUnidadCentral.BackColor = _objTemaActual.ClrFondoLienzo;
+            picVisualizador.BackColor = _objTemaActual.ClrFondoLienzo;
+
+            lblTituloApp.ForeColor = _objTemaActual.ClrPrimario;
+            lblPista.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblFps.ForeColor = _objTemaActual.ClrTextoSecundario;
+            lblParlanteIzquierdo.ForeColor = _objTemaActual.ClrPrimario;
+            lblParlanteDerecho.ForeColor = _objTemaActual.ClrSecundario;
+            lblNivelGraves.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblNivelMediosAgudos.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblTiempoActual.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblTiempoTotal.ForeColor = _objTemaActual.ClrTextoSecundario;
+            lblVolumen.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblEfecto.ForeColor = _objTemaActual.ClrTextoSecundario;
+            lblTema.ForeColor = _objTemaActual.ClrTextoSecundario;
+            lblEstado.ForeColor = _objTemaActual.ClrPrimario;
+            lblMensajeContextual.ForeColor = _objTemaActual.ClrTextoSecundario;
+            chkMovimientoReducido.ForeColor = _objTemaActual.ClrTextoPrincipal;
+
+            Button[] arrBotones = { btnAbrir, btnReproducir, btnPausar, btnDetener, btnSilencio };
+            foreach (Button objBoton in arrBotones)
+            {
+                objBoton.BackColor = _objTemaActual.ClrFondoControl;
+                objBoton.ForeColor = _objTemaActual.ClrTextoPrincipal;
+                objBoton.FlatAppearance.BorderColor = _objTemaActual.ClrBorde;
+            }
+
+            btnAbrir.FlatAppearance.BorderColor = _objTemaActual.ClrPrimario;
+            btnReproducir.FlatAppearance.BorderColor = _objTemaActual.ClrPrimario;
+
+            cmbEfectos.BackColor = _objTemaActual.ClrFondoControl;
+            cmbEfectos.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            cmbTemas.BackColor = _objTemaActual.ClrFondoControl;
+            cmbTemas.ForeColor = _objTemaActual.ClrTextoPrincipal;
+
+            picVisualizador.Invalidate();
+        }
+
+        private void ConfigurarAyudasContextuales()
+        {
+            tipAyuda.AutoPopDelay = 5000;
+            tipAyuda.InitialDelay = 300;
+            tipAyuda.ReshowDelay = 150;
+            tipAyuda.ShowAlways = true;
+
+            tipAyuda.SetToolTip(btnAbrir, "Abrir archivo de audio MP3 o WAV (Ctrl+O)");
+            tipAyuda.SetToolTip(btnReproducir, "Iniciar o reanudar reproducción (Espacio)");
+            tipAyuda.SetToolTip(btnPausar, "Pausar reproducción actual (Espacio)");
+            tipAyuda.SetToolTip(btnDetener, "Detener reproducción y volver al inicio (Ctrl+S)");
+            tipAyuda.SetToolTip(btnSilencio, "Silenciar o restaurar el volumen (M)");
+            tipAyuda.SetToolTip(trkVolumen, "Ajustar volumen (Flecha Arriba / Abajo)");
+            tipAyuda.SetToolTip(trkProgreso, "Navegar en la pista (Flecha Izquierda / Derecha)");
+            tipAyuda.SetToolTip(cmbEfectos, "Seleccionar efecto visual sin detener la música (Teclas 1–5)");
+            tipAyuda.SetToolTip(cmbTemas, "Cambiar paleta de colores de la interfaz y visualizaciones");
+            tipAyuda.SetToolTip(chkMovimientoReducido, "Reduce la intensidad de las animaciones y evita destellos");
+            tipAyuda.SetToolTip(picVisualizador, "Área de visualización gráfica sincronizada en tiempo real");
+
+            btnAbrir.AccessibleName = "Abrir archivo de audio";
+            btnAbrir.AccessibleDescription = "Abre el diálogo para seleccionar un archivo MP3 o WAV";
+            btnReproducir.AccessibleName = "Reproducir música";
+            btnReproducir.AccessibleDescription = "Inicia o reanuda la reproducción del archivo cargado";
+            btnPausar.AccessibleName = "Pausar música";
+            btnPausar.AccessibleDescription = "Pausa temporalmente la reproducción actual";
+            btnDetener.AccessibleName = "Detener música";
+            btnDetener.AccessibleDescription = "Detiene la reproducción y reinicia la posición";
+            btnSilencio.AccessibleName = "Alternar silencio";
+            btnSilencio.AccessibleDescription = "Silencia el audio o restaura el volumen anterior";
+            trkVolumen.AccessibleName = "Control de volumen";
+            trkVolumen.AccessibleDescription = "Nivel de volumen entre 0 y 100 por ciento";
+            trkProgreso.AccessibleName = "Barra de progreso de la canción";
+            trkProgreso.AccessibleDescription = "Muestra y permite cambiar la posición actual de reproducción";
+            cmbEfectos.AccessibleName = "Selector de efecto visual";
+            cmbEfectos.AccessibleDescription = "Elige el modo de visualización musical";
+            cmbTemas.AccessibleName = "Selector de tema de color";
+            cmbTemas.AccessibleDescription = "Elige la paleta de colores oscuros o de alto contraste";
+            chkMovimientoReducido.AccessibleName = "Modo de movimiento reducido";
+            chkMovimientoReducido.AccessibleDescription = "Atenúa animaciones rápidas para mayor comodidad visual";
+            picVisualizador.AccessibleName = "Lienzo de visualización musical";
+            picVisualizador.AccessibleDescription = "Muestra ondas, espectro, figuras, curvas y modelos 3D";
+            lblEstado.AccessibleName = "Estado actual del reproductor";
+            lblPista.AccessibleName = "Nombre de la pista cargada";
+        }
+
+        private void ConfigurarAccesibilidadYFoco()
+        {
+            trkProgreso.TabIndex = 0;
+            btnAbrir.TabIndex = 1;
+            btnReproducir.TabIndex = 2;
+            btnPausar.TabIndex = 3;
+            btnDetener.TabIndex = 4;
+            btnSilencio.TabIndex = 5;
+            trkVolumen.TabIndex = 6;
+            cmbEfectos.TabIndex = 7;
+            cmbTemas.TabIndex = 8;
+            chkMovimientoReducido.TabIndex = 9;
+
+            Button[] arrBotones = { btnAbrir, btnReproducir, btnPausar, btnDetener, btnSilencio };
+            foreach (Button objBoton in arrBotones)
+            {
+                objBoton.TabStop = true;
+                objBoton.Enter += (_, _) =>
+                {
+                    objBoton.FlatAppearance.BorderSize = 2;
+                    objBoton.FlatAppearance.BorderColor = _objTemaActual.ClrPrimario;
+                };
+                objBoton.Leave += (_, _) =>
+                {
+                    objBoton.FlatAppearance.BorderSize = 1;
+                    objBoton.FlatAppearance.BorderColor =
+                        objBoton == btnAbrir || objBoton == btnReproducir
+                            ? _objTemaActual.ClrPrimario
+                            : _objTemaActual.ClrBorde;
+                };
+            }
+        }
+
+        private void ConectarEventos()
+        {
+            btnAbrir.Click += (_, _) => AbrirDialogoArchivo();
+            btnReproducir.Click += (_, _) => _objControlador.Reproducir();
+            btnPausar.Click += (_, _) => _objControlador.Pausar();
+            btnDetener.Click += (_, _) => _objControlador.Detener();
+            btnSilencio.Click += (_, _) =>
+            {
+                bool blnSilenciado = _objControlador.AlternarSilencio();
+                ActualizarUiVolumen(blnSilenciado);
+            };
+
+            trkVolumen.ValueChanged += (_, _) =>
+            {
+                if (_blnActualizandoControles)
+                {
+                    return;
+                }
+
+                float fltVol = trkVolumen.Value / 100f;
+                _objControlador.EstablecerVolumen(fltVol);
+                ActualizarUiVolumen(_objControlador.BlnSilenciado);
+            };
+
+            trkProgreso.MouseDown += (_, _) => _blnArrastrandoProgreso = true;
+            trkProgreso.MouseUp += (_, _) =>
+            {
+                _blnArrastrandoProgreso = false;
+                AplicarBusquedaDesdeBarra();
+            };
+            trkProgreso.KeyUp += (_, _) => AplicarBusquedaDesdeBarra();
+
+            cmbEfectos.SelectedIndexChanged += (_, _) =>
+            {
+                if (!_blnActualizandoControles && cmbEfectos.SelectedItem is ModoVisualizacion objModo)
+                {
+                    _objControlador.CambiarModoVisualizacion(objModo);
+                    MostrarMensaje("Efecto", $"Visualización cambiada a {objModo} sin interrumpir la reproducción.");
+                }
+            };
+
+            cmbTemas.SelectedIndexChanged += (_, _) =>
+            {
+                if (!_blnActualizandoControles && cmbTemas.SelectedItem is TemaVisual objTema)
+                {
+                    AplicarTemaVisual(objTema);
+                    MostrarMensaje("Tema", $"Paleta visual cambiada a {objTema.StrNombre}.");
+                }
+            };
+
+            chkMovimientoReducido.CheckedChanged += (_, _) =>
+            {
+                bool blnReducido = chkMovimientoReducido.Checked;
+                _objControlador.CambiarMovimientoReducido(blnReducido);
+                tmrAnimacion.Interval = blnReducido ? 33 : 16;
+                MostrarMensaje(
+                    "Accesibilidad",
+                    blnReducido
+                        ? "Modo de movimiento reducido activado (animaciones suaves, sin destellos)."
+                        : "Modo de movimiento estándar activado.");
+            };
+
+            picVisualizador.Resize += (_, _) => AsegurarBitmapLienzo();
+            Resize += (_, _) => AjustarDisenoPorResolucion();
+            DragEnter += AlEntrarArrastre;
+            DragDrop += AlSoltarArchivo;
+        }
+
+        private void AlEntrarArrastre(object? objRemitente, DragEventArgs objArgumentos)
+        {
+            if (objArgumentos.Data?.GetDataPresent(DataFormats.FileDrop) == true &&
+                objArgumentos.Data.GetData(DataFormats.FileDrop) is string[] arrArchivos &&
+                arrArchivos.Length > 0 &&
+                ReproductorAudio.EsExtensionSoportada(arrArchivos[0]))
+            {
+                objArgumentos.Effect = DragDropEffects.Copy;
+                MostrarMensaje("Arrastrar y soltar", "Suelta el archivo MP3 o WAV para cargarlo.");
+            }
+            else
+            {
+                objArgumentos.Effect = DragDropEffects.None;
+                MostrarMensaje("Formato no admitido", "Solo se admiten archivos MP3 y WAV.");
+            }
+        }
+
+        private void AlSoltarArchivo(object? objRemitente, DragEventArgs objArgumentos)
+        {
+            if (objArgumentos.Data?.GetData(DataFormats.FileDrop) is string[] arrArchivos)
+            {
+                ProcesarArchivosArrastrados(arrArchivos);
+            }
+        }
+
+        public bool ProcesarArchivosArrastrados(string[]? arrArchivos)
+        {
+            if (arrArchivos is null || arrArchivos.Length == 0)
+            {
+                MostrarMensaje("Arrastrar y soltar", "No se recibió ningún archivo.");
+                return false;
+            }
+
+            string strPrimerArchivo = arrArchivos[0];
+            if (!ReproductorAudio.EsExtensionSoportada(strPrimerArchivo))
+            {
+                MostrarMensaje("Formato no admitido", $"El archivo '{Path.GetFileName(strPrimerArchivo)}' no es MP3 ni WAV.");
+                return false;
+            }
+
+            return _objControlador.CargarArchivo(strPrimerArchivo);
+        }
+
+        protected override bool ProcessCmdKey(ref Message objMensaje, Keys objTeclas)
+        {
+            if (EstaEnControlDeEdicion())
+            {
+                return base.ProcessCmdKey(ref objMensaje, objTeclas);
+            }
+
+            if (ProcesarAtajoTeclado(objTeclas))
+            {
+                return true;
+            }
+
+            return base.ProcessCmdKey(ref objMensaje, objTeclas);
+        }
+
+        private bool EstaEnControlDeEdicion()
+        {
+            Control? objActivo = ActiveControl;
+            if (objActivo is TextBoxBase)
+            {
+                return true;
+            }
+
+            if (objActivo is ComboBox objCombo && objCombo.DroppedDown)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        public bool ProcesarAtajoTeclado(Keys objTeclas)
+        {
+            if (objTeclas == (Keys.Control | Keys.O))
+            {
+                AbrirDialogoArchivo();
+                return true;
+            }
+
+            if (objTeclas == (Keys.Control | Keys.S))
+            {
+                _objControlador.Detener();
+                return true;
+            }
+
+            if (objTeclas == Keys.Space && ActiveControl is not Button && ActiveControl is not CheckBox)
+            {
+                _objControlador.AlternarReproduccionPausa();
+                return true;
+            }
+
+            if (objTeclas == Keys.M)
+            {
+                bool blnSilenciado = _objControlador.AlternarSilencio();
+                ActualizarUiVolumen(blnSilenciado);
+                MostrarMensaje("Volumen", blnSilenciado ? "Audio silenciado." : "Audio activado.");
+                return true;
+            }
+
+            if (ActiveControl is not TrackBar)
+            {
+                if (objTeclas == Keys.Up)
+                {
+                    _objControlador.AjustarVolumen(0.05f);
+                    ActualizarUiVolumen(_objControlador.BlnSilenciado);
+                    return true;
+                }
+
+                if (objTeclas == Keys.Down)
+                {
+                    _objControlador.AjustarVolumen(-0.05f);
+                    ActualizarUiVolumen(_objControlador.BlnSilenciado);
+                    return true;
+                }
+
+                if (objTeclas == Keys.Right)
+                {
+                    _objControlador.AvanzarSegundos(5.0);
+                    return true;
+                }
+
+                if (objTeclas == Keys.Left)
+                {
+                    _objControlador.AvanzarSegundos(-5.0);
+                    return true;
+                }
+            }
+
+            ModoVisualizacion? objModoSeleccionado = objTeclas switch
+            {
+                Keys.D1 or Keys.NumPad1 => ModoVisualizacion.Espectro,
+                Keys.D2 or Keys.NumPad2 => ModoVisualizacion.Onda,
+                Keys.D3 or Keys.NumPad3 => ModoVisualizacion.Figuras,
+                Keys.D4 or Keys.NumPad4 => ModoVisualizacion.CurvasBezier,
+                Keys.D5 or Keys.NumPad5 => ModoVisualizacion.Wireframe3D,
+                _ => null
+            };
+
+            if (objModoSeleccionado.HasValue)
+            {
+                SeleccionarModoVisualizacion(objModoSeleccionado.Value);
+                return true;
+            }
+
+            return false;
+        }
+
+        public void SeleccionarModoVisualizacion(ModoVisualizacion objModo)
+        {
+            _blnActualizandoControles = true;
+            cmbEfectos.SelectedItem = objModo;
+            _blnActualizandoControles = false;
+            _objControlador.CambiarModoVisualizacion(objModo);
+            MostrarMensaje("Efecto", $"Modo {objModo} seleccionado mediante teclado.");
+        }
+
+        private void AjustarDisenoPorResolucion()
+        {
+            if (tlpEquipoSonido.ColumnStyles.Count < 3)
+            {
+                return;
+            }
+
+            float fltPorcentajeLateral = ClientSize.Width >= 1600
+                ? 16F
+                : ClientSize.Width <= 1050
+                    ? 20F
+                    : 18F;
+
+            tlpEquipoSonido.ColumnStyles[0].Width = fltPorcentajeLateral;
+            tlpEquipoSonido.ColumnStyles[1].Width = 100F - (fltPorcentajeLateral * 2F);
+            tlpEquipoSonido.ColumnStyles[2].Width = fltPorcentajeLateral;
+        }
+
+        /// <summary>
+        /// Verifica que los controles principales permanezcan visibles y sin superposición en el tamaño actual.
+        /// </summary>
+        public bool VerificarControlesSinSuperposicion()
+        {
+            return VerificarControlesSinSuperposicion(out _);
+        }
+
+        public bool VerificarControlesSinSuperposicion(out string strDetalle)
+        {
+            static void ForzarDisenoRecursivo(Control objContenedor)
+            {
+                objContenedor.PerformLayout();
+                foreach (Control objHijo in objContenedor.Controls)
+                {
+                    ForzarDisenoRecursivo(objHijo);
+                }
+            }
+
+            ForzarDisenoRecursivo(this);
+            Control[] arrMultimedia = { btnAbrir, btnReproducir, btnPausar, btnDetener, btnSilencio, trkVolumen, lblVolumen };
+            for (int intI = 0; intI < arrMultimedia.Length; intI++)
+            {
+                Rectangle objRectA = arrMultimedia[intI].Bounds;
+                if (objRectA.Width <= 0 || objRectA.Height <= 0 || objRectA.Right > flpMultimedia.ClientSize.Width + 2)
+                {
+                    strDetalle = $"Control multimedia fuera de rango: {arrMultimedia[intI].Name} bounds={objRectA} panel={flpMultimedia.ClientSize}";
+                    return false;
+                }
+
+                for (int intJ = intI + 1; intJ < arrMultimedia.Length; intJ++)
+                {
+                    if (objRectA.IntersectsWith(arrMultimedia[intJ].Bounds))
+                    {
+                        strDetalle = $"Superposición multimedia: {arrMultimedia[intI].Name} ({objRectA}) con {arrMultimedia[intJ].Name} ({arrMultimedia[intJ].Bounds})";
+                        return false;
+                    }
+                }
+            }
+
+            Control[] arrSelectores = { lblEfecto, cmbEfectos, lblTema, cmbTemas, chkMovimientoReducido };
+            for (int intI = 0; intI < arrSelectores.Length; intI++)
+            {
+                Rectangle objRectA = arrSelectores[intI].Bounds;
+                if (objRectA.Width <= 0 || objRectA.Height <= 0 || objRectA.Right > flpSelectores.ClientSize.Width + 2)
+                {
+                    strDetalle = $"Selector fuera de rango: {arrSelectores[intI].Name} bounds={objRectA} panel={flpSelectores.ClientSize}";
+                    return false;
+                }
+
+                for (int intJ = intI + 1; intJ < arrSelectores.Length; intJ++)
+                {
+                    if (objRectA.IntersectsWith(arrSelectores[intJ].Bounds))
+                    {
+                        strDetalle = $"Superposición selectores: {arrSelectores[intI].Name} ({objRectA}) con {arrSelectores[intJ].Name} ({arrSelectores[intJ].Bounds})";
+                        return false;
+                    }
+                }
+            }
+
+            if (picVisualizador.ClientSize.Width <= 200 || picVisualizador.ClientSize.Height <= 150)
+            {
+                strDetalle = $"Lienzo demasiado pequeño: {picVisualizador.ClientSize}";
+                return false;
+            }
+
+            strDetalle = "OK";
+            return true;
+        }
+
+        private void AbrirDialogoArchivo()
+        {
+            using OpenFileDialog objDialogo = new OpenFileDialog
+            {
+                Title = "Seleccionar archivo de audio (MP3 o WAV)",
+                Filter = ConstantesAudioVision.StrFiltroArchivosAudio,
+                CheckFileExists = true,
+                Multiselect = false
+            };
+
+            if (objDialogo.ShowDialog(this) == DialogResult.OK)
+            {
+                _objControlador.CargarArchivo(objDialogo.FileName);
+            }
+        }
+
+        private void AplicarBusquedaDesdeBarra()
+        {
+            double dblDuracion = _objControlador.ObjPistaActual?.DblDuracionSegundos ?? 0.0;
+            if (dblDuracion <= 0.0)
+            {
+                return;
+            }
+
+            double dblDestino = (trkProgreso.Value / (double)trkProgreso.Maximum) * dblDuracion;
+            _objControlador.BuscarPosicion(dblDestino);
+            lblTiempoActual.Text = ReproductorAudio.FormatearTiempo(dblDestino);
+        }
+
+        private void ActualizarUiVolumen(bool blnSilenciado)
+        {
+            _blnActualizandoControles = true;
+            int intPorcentaje = (int)Math.Round(_objControlador.FltVolumenActual * 100f);
+            trkVolumen.Value = Math.Clamp(intPorcentaje, 0, 100);
+            lblVolumen.Text = blnSilenciado ? "0%" : $"{intPorcentaje}%";
+            btnSilencio.Text = blnSilenciado ? "🔇 Activar" : "🔊 Silencio";
+            _blnActualizandoControles = false;
         }
 
         public void ActualizarEstadoReproduccion(EstadoReproduccion objEstado)
         {
-            lblEstado.Text = $"Estado: {objEstado}";
+            if (InvokeRequired)
+            {
+                BeginInvoke(() => ActualizarEstadoReproduccion(objEstado));
+                return;
+            }
+
+            lblEstado.Text = $"Estado: {ObtenerTextoEstado(objEstado)}";
+            bool blnTieneArchivo = _objControlador?.ObjPistaActual is not null;
+
+            switch (objEstado)
+            {
+                case EstadoReproduccion.SinArchivo:
+                    btnReproducir.Enabled = false;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = false;
+                    trkProgreso.Enabled = false;
+                    lblEstado.ForeColor = _objTemaActual.ClrTextoSecundario;
+                    break;
+
+                case EstadoReproduccion.Cargado:
+                    btnReproducir.Enabled = blnTieneArchivo;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = false;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    lblEstado.ForeColor = _objTemaActual.ClrPrimario;
+                    break;
+
+                case EstadoReproduccion.Reproduciendo:
+                    btnReproducir.Enabled = false;
+                    btnPausar.Enabled = true;
+                    btnDetener.Enabled = true;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    lblEstado.ForeColor = _objTemaActual.ClrExito;
+                    break;
+
+                case EstadoReproduccion.Pausado:
+                    btnReproducir.Enabled = blnTieneArchivo;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = blnTieneArchivo;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    lblEstado.ForeColor = _objTemaActual.ClrAcento;
+                    break;
+
+                case EstadoReproduccion.Detenido:
+                    btnReproducir.Enabled = blnTieneArchivo;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = false;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    trkProgreso.Value = 0;
+                    lblTiempoActual.Text = "00:00";
+                    lblEstado.ForeColor = _objTemaActual.ClrTextoSecundario;
+                    break;
+
+                case EstadoReproduccion.Finalizado:
+                    btnReproducir.Enabled = blnTieneArchivo;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = false;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    trkProgreso.Value = trkProgreso.Maximum;
+                    lblEstado.ForeColor = _objTemaActual.ClrPrimario;
+                    break;
+
+                case EstadoReproduccion.Error:
+                    btnReproducir.Enabled = blnTieneArchivo;
+                    btnPausar.Enabled = false;
+                    btnDetener.Enabled = false;
+                    trkProgreso.Enabled = blnTieneArchivo;
+                    lblEstado.ForeColor = _objTemaActual.ClrError;
+                    break;
+            }
         }
 
         public void ActualizarInformacionPista(PistaAudio? objPista)
         {
-            lblPista.Text = objPista is null
-                ? "Pista: Ninguna cargada"
-                : $"Pista: {objPista.StrTitulo} - {objPista.StrArtista}";
+            if (InvokeRequired)
+            {
+                BeginInvoke(() => ActualizarInformacionPista(objPista));
+                return;
+            }
+
+            if (objPista is null)
+            {
+                lblPista.Text = "Pista: Ninguna cargada (arrastra un archivo MP3 o WAV)";
+                lblTiempoActual.Text = "00:00";
+                lblTiempoTotal.Text = "00:00";
+                trkProgreso.Value = 0;
+            }
+            else
+            {
+                lblPista.Text = $"Pista: {objPista.StrTitulo}";
+                lblTiempoActual.Text = "00:00";
+                lblTiempoTotal.Text = ReproductorAudio.FormatearTiempo(objPista.DblDuracionSegundos);
+                trkProgreso.Value = 0;
+            }
         }
 
         public void SolicitarRedibujado()
         {
-            pnlLienzo.Invalidate();
+            if (InvokeRequired)
+            {
+                BeginInvoke(SolicitarRedibujado);
+                return;
+            }
+
+            picVisualizador.Invalidate();
         }
 
         public void MostrarMensaje(string strTitulo, string strMensaje)
         {
-            MessageBox.Show(this, strMensaje, strTitulo, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (InvokeRequired)
+            {
+                BeginInvoke(() => MostrarMensaje(strTitulo, strMensaje));
+                return;
+            }
+
+            bool blnEsError = strTitulo.Contains("Error", StringComparison.OrdinalIgnoreCase) ||
+                              strTitulo.Contains("no admitido", StringComparison.OrdinalIgnoreCase);
+
+            string strPrefijo = blnEsError ? "⚠" : "ℹ";
+            lblMensajeContextual.ForeColor = blnEsError ? _objTemaActual.ClrError : _objTemaActual.ClrTextoSecundario;
+            lblMensajeContextual.Text = $"{strPrefijo} {strTitulo}: {strMensaje}";
+        }
+
+        private static string ObtenerTextoEstado(EstadoReproduccion objEstado)
+        {
+            return objEstado switch
+            {
+                EstadoReproduccion.SinArchivo => "○ Sin archivo",
+                EstadoReproduccion.Cargado => "● Cargado",
+                EstadoReproduccion.Reproduciendo => "▶ Reproduciendo",
+                EstadoReproduccion.Pausado => "⏸ Pausado",
+                EstadoReproduccion.Detenido => "⏹ Detenido",
+                EstadoReproduccion.Finalizado => "✓ Finalizado",
+                EstadoReproduccion.Error => "⚠ Error",
+                _ => objEstado.ToString()
+            };
+        }
+
+        private void LiberarRecursosVista()
+        {
+            if (tmrAnimacion is not null)
+            {
+                tmrAnimacion.Stop();
+                tmrAnimacion.Tick -= AlAvanzarFotograma;
+            }
+
+            if (picVisualizador is not null)
+            {
+                picVisualizador.Image = null;
+            }
+
+            _objBitmapLienzo?.Dispose();
+            _objBitmapLienzo = null;
+            _objControlador?.Dispose();
         }
     }
 }

@@ -7,6 +7,10 @@ namespace AudioVision.Modelo
     {
         Detenido = 0,
         Reproduciendo = 1,
-        Pausado = 2
+        Pausado = 2,
+        SinArchivo = 3,
+        Cargado = 4,
+        Finalizado = 5,
+        Error = 6
     }
 }
