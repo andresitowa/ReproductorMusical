@@ -18,6 +18,8 @@ namespace AudioVision.Vista
         private readonly Stopwatch _objCronometroFotograma = new Stopwatch();
         private Bitmap? _objBitmapLienzo;
         private TemaVisual _objTemaActual = PaletaEstilos.TemaNeonCian;
+        private float _fltGravesSuavizado;
+        private float _fltMediosAgudosSuavizado;
         private bool _blnArrastrandoProgreso;
         private bool _blnActualizandoControles;
 
@@ -84,8 +86,15 @@ namespace AudioVision.Vista
             }
 
             float fltFactor = _objControlador.BlnMovimientoReducido ? 0.6f : 1.0f;
-            int intGraves = Math.Clamp((int)Math.Round(objDatos.FltEnergiaGraves * 100f * fltFactor), 0, 100);
-            int intMediosAgudos = Math.Clamp((int)Math.Round(((objDatos.FltEnergiaMedios + objDatos.FltEnergiaAgudos) * 0.5f) * 100f * fltFactor), 0, 100);
+            float fltSuavizado = _objControlador.BlnMovimientoReducido ? 0.18f : 0.65f;
+            float fltObjetivoGraves = objDatos.FltEnergiaGraves * 100f * fltFactor;
+            float fltObjetivoMediosAgudos = ((objDatos.FltEnergiaMedios + objDatos.FltEnergiaAgudos) * 0.5f) * 100f * fltFactor;
+
+            _fltGravesSuavizado += (fltObjetivoGraves - _fltGravesSuavizado) * fltSuavizado;
+            _fltMediosAgudosSuavizado += (fltObjetivoMediosAgudos - _fltMediosAgudosSuavizado) * fltSuavizado;
+
+            int intGraves = Math.Clamp((int)Math.Round(_fltGravesSuavizado), 0, 100);
+            int intMediosAgudos = Math.Clamp((int)Math.Round(_fltMediosAgudosSuavizado), 0, 100);
 
             prgGraves.Value = intGraves;
             lblNivelGraves.Text = $"Nivel: {intGraves}%";
@@ -332,7 +341,14 @@ namespace AudioVision.Vista
 
             chkMovimientoReducido.CheckedChanged += (_, _) =>
             {
-                _objControlador.CambiarMovimientoReducido(chkMovimientoReducido.Checked);
+                bool blnReducido = chkMovimientoReducido.Checked;
+                _objControlador.CambiarMovimientoReducido(blnReducido);
+                tmrAnimacion.Interval = blnReducido ? 33 : 16;
+                MostrarMensaje(
+                    "Accesibilidad",
+                    blnReducido
+                        ? "Modo de movimiento reducido activado (animaciones suaves, sin destellos)."
+                        : "Modo de movimiento estándar activado.");
             };
 
             picVisualizador.Resize += (_, _) => AsegurarBitmapLienzo();
