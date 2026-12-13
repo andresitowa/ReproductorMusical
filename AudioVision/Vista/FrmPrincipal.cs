@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using AudioVision.Controlador;
+using AudioVision.Graficos2D.Visualizacion;
 using AudioVision.Interfaces;
 using AudioVision.Modelo;
 using AudioVision.Modelo.Audio;
@@ -33,7 +34,7 @@ namespace AudioVision.Vista
         public double DblFpsActuales => _dblFpsActuales;
 
         public FrmPrincipal()
-            : this(new ReproductorAudio(new ProcesadorAudio()), new VisualizadorSimulado2D(), new VisualizadorSimulado3D())
+            : this(new ReproductorAudio(new ProcesadorAudio()), new VisualizadorGraficos2D(), new VisualizadorSimulado3D())
         {
         }
 
@@ -50,7 +51,7 @@ namespace AudioVision.Vista
             _objControlador = new ControladorPrincipal(
                 this,
                 null,
-                objVisualizador2D ?? new VisualizadorSimulado2D(),
+                objVisualizador2D ?? new VisualizadorGraficos2D(),
                 objVisualizador3D ?? new VisualizadorSimulado3D());
 
             ConfigurarSelectores();
