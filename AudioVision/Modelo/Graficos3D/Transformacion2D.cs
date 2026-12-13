@@ -47,5 +47,28 @@ namespace AudioVision.Modelo.Graficos3D
 
             return lstPuntosRotados;
         }
+
+        public static Punto2D Escalar(Punto2D objPunto, double dblSx, double dblSy)
+        {
+            return new Punto2D(objPunto.DblX * dblSx, objPunto.DblY * dblSy);
+        }
+
+        public static Punto2D EscalarRespectoPunto(Punto2D objPunto, double dblSx, double dblSy, Punto2D objReferencia)
+        {
+            Punto2D objPuntoTrasladado = Trasladar(objPunto, -objReferencia.DblX, -objReferencia.DblY);
+            Punto2D objPuntoEscalado = Escalar(objPuntoTrasladado, dblSx, dblSy);
+            return Trasladar(objPuntoEscalado, objReferencia.DblX, objReferencia.DblY);
+        }
+
+        public static List<Punto2D> EscalarFigura(List<Punto2D> lstPuntos, double dblSx, double dblSy, Punto2D objReferencia)
+        {
+            List<Punto2D> lstPuntosEscalados = new List<Punto2D>();
+            foreach (Punto2D objPunto in lstPuntos)
+            {
+                lstPuntosEscalados.Add(EscalarRespectoPunto(objPunto, dblSx, dblSy, objReferencia));
+            }
+
+            return lstPuntosEscalados;
+        }
     }
 }
