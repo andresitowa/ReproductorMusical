@@ -1,5 +1,6 @@
 using AudioVision.Interfaces;
 using AudioVision.Utilidades;
+using NAudio.Dsp;
 
 namespace AudioVision.Modelo.Audio
 {
@@ -12,13 +13,18 @@ namespace AudioVision.Modelo.Audio
     {
         private readonly object _objBloqueo = new object();
         private readonly int _intTamanoFft;
+        private readonly int _intExponenteFft;
         private readonly float[] _arrVentanaMuestras;
         private readonly float[] _arrCoeficientesHann;
         private readonly float[] _arrMuestrasConVentana;
+        private readonly Complex[] _arrComplejosFft;
+        private readonly float[] _arrMagnitudesFft;
+        private readonly float[] _arrFrecuenciasBinsHz;
         private int _intIndiceEscritura;
         private int _intFrecuenciaMuestreo = ConstantesAudioVision.IntFrecuenciaMuestreoPredeterminada;
         private float _fltAmplitudPico;
         private float _fltNivelRms;
+        private float _fltFrecuenciaDominanteHz;
 
         public int IntTamanoFft => _intTamanoFft;
 
@@ -30,9 +36,27 @@ namespace AudioVision.Modelo.Audio
             }
 
             _intTamanoFft = intTamanoFft;
+            _intExponenteFft = (int)Math.Log2(_intTamanoFft);
             _arrVentanaMuestras = new float[_intTamanoFft];
             _arrCoeficientesHann = GenerarCoeficientesHann(_intTamanoFft);
             _arrMuestrasConVentana = new float[_intTamanoFft];
+            _arrComplejosFft = new Complex[_intTamanoFft];
+            _arrMagnitudesFft = new float[_intTamanoFft / 2];
+            _arrFrecuenciasBinsHz = new float[_intTamanoFft / 2];
+            ActualizarFrecuenciasBinsSinBloqueo();
+        }
+
+        /// <summary>
+        /// Calcula la frecuencia en Hz asociada a un bin FFT: f_k = k * f_s / N.
+        /// </summary>
+        public static float CalcularFrecuenciaBin(int intIndiceBin, int intFrecuenciaMuestreo, int intTamanoFft)
+        {
+            if (intIndiceBin < 0 || intFrecuenciaMuestreo <= 0 || intTamanoFft <= 0)
+            {
+                return 0f;
+            }
+
+            return (float)intIndiceBin * intFrecuenciaMuestreo / intTamanoFft;
         }
 
         /// <summary>
@@ -135,9 +159,10 @@ namespace AudioVision.Modelo.Audio
 
             lock (_objBloqueo)
             {
-                if (intFrecuenciaMuestreo > 0)
+                if (intFrecuenciaMuestreo > 0 && intFrecuenciaMuestreo != _intFrecuenciaMuestreo)
                 {
                     _intFrecuenciaMuestreo = intFrecuenciaMuestreo;
+                    ActualizarFrecuenciasBinsSinBloqueo();
                 }
 
                 for (int intIndice = 0; intIndice < intLimite; intIndice++)
@@ -153,7 +178,11 @@ namespace AudioVision.Modelo.Audio
                 for (int intIndice = 0; intIndice < _intTamanoFft; intIndice++)
                 {
                     _arrMuestrasConVentana[intIndice] = arrBloqueOrdenado[intIndice] * _arrCoeficientesHann[intIndice];
+                    _arrComplejosFft[intIndice].X = _arrMuestrasConVentana[intIndice];
+                    _arrComplejosFft[intIndice].Y = 0f;
                 }
+
+                CalcularFftSinBloqueo();
             }
         }
 
@@ -164,9 +193,12 @@ namespace AudioVision.Modelo.Audio
                 return new DatosAudio
                 {
                     ArrMuestrasOnda = ExtraerBloqueOrdenadoSinBloqueo(),
+                    ArrEspectroFrecuencia = (float[])_arrMagnitudesFft.Clone(),
+                    ArrFrecuenciasBinsHz = (float[])_arrFrecuenciasBinsHz.Clone(),
                     IntFrecuenciaMuestreo = _intFrecuenciaMuestreo,
                     FltAmplitudPico = _fltAmplitudPico,
-                    FltNivelRms = _fltNivelRms
+                    FltNivelRms = _fltNivelRms,
+                    FltFrecuenciaDominanteHz = _fltFrecuenciaDominanteHz
                 };
             }
         }
@@ -176,10 +208,51 @@ namespace AudioVision.Modelo.Audio
             lock (_objBloqueo)
             {
                 Array.Clear(_arrVentanaMuestras, 0, _arrVentanaMuestras.Length);
+                Array.Clear(_arrMuestrasConVentana, 0, _arrMuestrasConVentana.Length);
+                Array.Clear(_arrMagnitudesFft, 0, _arrMagnitudesFft.Length);
                 _intIndiceEscritura = 0;
                 _fltAmplitudPico = 0f;
                 _fltNivelRms = 0f;
+                _fltFrecuenciaDominanteHz = 0f;
             }
+        }
+
+        private void ActualizarFrecuenciasBinsSinBloqueo()
+        {
+            for (int intIndice = 0; intIndice < _arrFrecuenciasBinsHz.Length; intIndice++)
+            {
+                _arrFrecuenciasBinsHz[intIndice] = CalcularFrecuenciaBin(intIndice, _intFrecuenciaMuestreo, _intTamanoFft);
+            }
+        }
+
+        private void CalcularFftSinBloqueo()
+        {
+            FastFourierTransform.FFT(true, _intExponenteFft, _arrComplejosFft);
+
+            int intMitad = _arrMagnitudesFft.Length;
+            float fltMaximaMagnitud = 0f;
+            int intIndiceDominante = 0;
+
+            for (int intIndice = 0; intIndice < intMitad; intIndice++)
+            {
+                float fltReal = _arrComplejosFft[intIndice].X;
+                float fltImaginario = _arrComplejosFft[intIndice].Y;
+                // NAudio normaliza internamente por N; el factor 4 compensa espectro unilateral (2x) y ganancia coherente de Hann (0.5).
+                float fltFactor = intIndice == 0 ? 2f : 4f;
+                float fltMagnitud = MathF.Sqrt((fltReal * fltReal) + (fltImaginario * fltImaginario)) * fltFactor;
+                float fltNormalizada = Math.Clamp(fltMagnitud, 0f, 1f);
+                _arrMagnitudesFft[intIndice] = fltNormalizada;
+
+                if (intIndice > 0 && fltMagnitud > fltMaximaMagnitud)
+                {
+                    fltMaximaMagnitud = fltMagnitud;
+                    intIndiceDominante = intIndice;
+                }
+            }
+
+            _fltFrecuenciaDominanteHz = fltMaximaMagnitud > 1e-4f
+                ? _arrFrecuenciasBinsHz[intIndiceDominante]
+                : 0f;
         }
 
         protected float[] ExtraerBloqueOrdenadoSinBloqueo()
