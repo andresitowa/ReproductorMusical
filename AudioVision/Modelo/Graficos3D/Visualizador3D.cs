@@ -11,7 +11,7 @@ namespace AudioVision.Modelo.Graficos3D
     /// </summary>
     public class Visualizador3D : IVisualizador3D, IDisposable
     {
-        private const double DblDistanciaCamara = 600;
+        private const double DblFactorDistancia = 1.2;
         private const double DblVelocidadRotacion = 30;
 
         private readonly LienzoBitmap _objLienzo;
@@ -26,13 +26,14 @@ namespace AudioVision.Modelo.Graficos3D
         public string StrNombreEscena => "AudioVision 3D - Curvas y Wireframe";
         public double DblAnguloRotacion => _dblAnguloRotacion;
         public double DblAnguloFiguras => _dblAnguloFiguras;
+        public Proyeccion3D ObjProyeccion => _objProyeccion;
 
         public Visualizador3D()
         {
             _objLienzo = new LienzoBitmap(1024, 580);
             _objBresenham = new AlgoritmoBresenham();
             _objDda = new AlgoritmoDda();
-            _objProyeccion = new Proyeccion3D(DblDistanciaCamara, 512, 290);
+            _objProyeccion = new Proyeccion3D(580 * DblFactorDistancia, 512, 290);
             _objDatosAudio = new DatosAudio();
         }
 
@@ -45,7 +46,7 @@ namespace AudioVision.Modelo.Graficos3D
         {
             _objDatosAudio = objDatosAudio;
             _dblTiempo += dblTiempoDelta;
-            _dblAnguloRotacion += DblVelocidadRotacion * dblTiempoDelta;
+            _dblAnguloRotacion += (DblVelocidadRotacion + 120 * objDatosAudio.FltNivelRms + 60 * objDatosAudio.FltEnergiaGraves) * dblTiempoDelta;
             _dblAnguloFiguras += (30 + Math.Min(objDatosAudio.FltFrecuenciaDominanteHz, 2000) / 20.0) * dblTiempoDelta;
         }
 
@@ -88,6 +89,7 @@ namespace AudioVision.Modelo.Graficos3D
             _objLienzo.Redimensionar(intAncho, intAlto);
             _objProyeccion.DblCentroX = _objLienzo.IntAncho / 2.0;
             _objProyeccion.DblCentroY = _objLienzo.IntAlto / 2.0;
+            _objProyeccion.DblDistancia = Math.Min(_objLienzo.IntAncho, _objLienzo.IntAlto) * DblFactorDistancia;
         }
 
         // Calcula puntos de control que oscilan segun la amplitud, el RMS y las bandas de frecuencia
@@ -167,19 +169,38 @@ namespace AudioVision.Modelo.Graficos3D
             _objDda.DibujarPolilinea(_objLienzo, lstPuntosPantalla, clrColor);
         }
 
-        private void DibujarWireframe(ParametrosRenderizado objParametros)
+        // Crea modelos nuevos en cada fotograma y les aplica escala, rotacion y traslacion segun el audio
+        public List<Modelo3D> CrearModelosWireframe(double dblFactorMovimiento)
         {
+            float fltFactor = (float)dblFactorMovimiento;
             float fltTamano = Math.Min(_objLienzo.IntAncho, _objLienzo.IntAlto) * 0.3f;
+            float fltSalto = -fltTamano * 0.3f * _objDatosAudio.FltAmplitudPico * fltFactor;
+            float fltAcercamiento = -fltTamano * 0.8f * _objDatosAudio.FltNivelRms * fltFactor;
+
+            float fltEscalaCubo = 1 + 0.5f * _objDatosAudio.FltEnergiaGraves * fltFactor;
             Modelo3D objCubo = Modelo3D.CrearCubo(fltTamano);
+            Transformacion3D.EscalarModelo(objCubo, fltEscalaCubo, fltEscalaCubo, fltEscalaCubo);
             Transformacion3D.RotarModeloX(objCubo, _dblAnguloRotacion * 0.5);
             Transformacion3D.RotarModeloY(objCubo, _dblAnguloRotacion);
-            Transformacion3D.TrasladarModelo(objCubo, -fltTamano, 0, 0);
-            DibujarModelo(objCubo, objParametros.ClrColorPrimario);
+            Transformacion3D.TrasladarModelo(objCubo, -fltTamano, fltSalto, fltAcercamiento);
 
+            float fltEscalaPiramide = 1 + 0.5f * _objDatosAudio.FltEnergiaMedios * fltFactor;
+            float fltAlturaPiramide = fltEscalaPiramide * (1 + 0.5f * _objDatosAudio.FltEnergiaAgudos * fltFactor);
             Modelo3D objPiramide = Modelo3D.CrearPiramide(fltTamano);
+            Transformacion3D.EscalarModelo(objPiramide, fltEscalaPiramide, fltAlturaPiramide, fltEscalaPiramide);
             Transformacion3D.RotarModeloY(objPiramide, -_dblAnguloRotacion);
-            Transformacion3D.TrasladarModelo(objPiramide, fltTamano, 0, 0);
-            DibujarModelo(objPiramide, objParametros.ClrColorSecundario);
+            Transformacion3D.RotarModeloZ(objPiramide, 15 * _objDatosAudio.FltEnergiaAgudos * Math.Sin(_dblTiempo * 4) * fltFactor);
+            Transformacion3D.TrasladarModelo(objPiramide, fltTamano, fltSalto, fltAcercamiento);
+
+            return new List<Modelo3D> { objCubo, objPiramide };
+        }
+
+        private void DibujarWireframe(ParametrosRenderizado objParametros)
+        {
+            double dblFactorMovimiento = objParametros.BlnMovimientoReducido ? 0.5 : 1;
+            List<Modelo3D> lstModelos = CrearModelosWireframe(dblFactorMovimiento);
+            DibujarModelo(lstModelos[0], objParametros.ClrColorPrimario);
+            DibujarModelo(lstModelos[1], objParametros.ClrColorSecundario);
         }
 
         // Proyecta los vertices del modelo y dibuja con Bresenham las aristas visibles
