@@ -6,15 +6,15 @@
 
 ---
 
-## 1. Concepto Visual: Equipo de Sonido Digital
+## 1. Concepto Visual: Reproductor Retro de Consola
 
-La interfaz simula un equipo de sonido digital original de tema oscuro organizado en tres zonas claras:
-1. **Encabezado superior (`pnlEncabezado`):** marca `AUDIOVISION`, nombre de pista cargada con truncado automático (`AutoEllipsis`) e indicador real de rendimiento (`FPS`).
+La interfaz adopta un estilo retro de reproductor digital de tema oscuro organizado en tres zonas claras con marcos redondeados:
+1. **Pantalla LCD superior (`pnlEncabezado`):** contenedor de fondo casi negro con borde primario y tipografía monoespaciada (`Consolas`) que muestra `AUDIOVISION`, el nombre de pista cargada con truncado automático (`AutoEllipsis`), el tiempo en formato `00:00 / 00:00`, la nota musical dominante y su frecuencia (`lblNotaDominante` mediante `ConversorNotaMusical`) y el indicador real de rendimiento (`FPS`).
 2. **Zona central (`tlpEquipoSonido`):**
-   - **Parlante izquierdo (`pnlParlanteIzquierdo`):** reacciona a energía de graves (20–250 Hz).
-   - **Unidad central (`pnlUnidadCentral` + `picVisualizador`):** lienzo `Bitmap` mostrado en un `PictureBox` para los módulos gráficos 2D y 3D.
-   - **Parlante derecho (`pnlParlanteDerecho`):** reacciona a energía de medios y agudos.
-3. **Consola inferior (`pnlBarraInferior`):** barra de progreso interactiva con tiempo actual/total, controles multimedia con iconografía y texto, selectores de efecto y paleta en tiempo real, modo de movimiento reducido y barra de estado contextual.
+   - **Panel izquierdo (`pnlParlanteIzquierdo`):** medidor VU/LED vertical independiente de **GRAVES** (20–250 Hz) renderizado a mano en `int[]` + `LockBits` mediante `RenderizadorBandasRetro` (24 segmentos LED, marca de pico y mini espectro de banda).
+   - **Unidad central (`pnlUnidadCentral` + `picVisualizador`):** lienzo `Bitmap` principal (64%–72% del ancho) para los módulos gráficos 2D y 3D.
+   - **Panel derecho (`pnlParlanteDerecho`):** dos medidores VU/LED verticales independientes lado a lado para **MEDIOS** (250–2000 Hz) y **AGUDOS** (2–20 kHz), sin promediar sus energías.
+3. **Consola inferior (`pnlBarraInferior`):** deslizador retro de progreso a todo lo ancho (`DeslizadorRetro`), botones redondos con acabado cromo/vidrio (`BotonRetro`, con botón central grande de Reproducir e iconos vectoriales), control de volumen retro, selectores desplegables oscuros (`OwnerDrawFixed`) de efecto y paleta en tiempo real, casilla plana de movimiento reducido y barra de estado con píldora LED (`lblEstado`) y mensajes contextuales.
 
 ---
 
@@ -32,8 +32,8 @@ La interfaz simula un equipo de sonido digital original de tema oscuro organizad
 
 ## 3. Accesibilidad, Contraste y Adaptabilidad
 
-- **Contraste WCAG 2.1:** Las 4 paletas (`Neón Cian`, `Ámbar Estudio`, `Esmeralda Pulso` y `Alto Contraste` en `PaletaEstilos.cs`) son verificadas automáticamente mediante `CalcularRazonContraste`: ≥ 4.5:1 para texto normal y ≥ 3.0:1 para encabezados/acentos.
-- **No dependencia exclusiva del color:** Todos los estados y botones combinan iconos Unicode y etiquetas descriptivas.
+- **Contraste WCAG 2.1:** Las 5 paletas (`Retro Cromo` por defecto, `Neón Cian`, `Ámbar Estudio`, `Esmeralda Pulso` y `Alto Contraste` en `PaletaEstilos.cs`) son verificadas automáticamente mediante `CalcularRazonContraste`: ≥ 4.5:1 para texto normal y ≥ 3.0:1 para encabezados/acentos.
+- **No dependencia exclusiva del color:** Todos los estados combinan punto LED, icono/texto descriptivo y color; los botones vectoriales retro incluyen `ToolTip` y `AccessibleName` completos.
 - **Navegación por teclado y lectores de pantalla:** `TabIndex` secuencial (`0` a `9`), resaltado de borde en `Enter`/`Leave`, `ToolTip` y `AccessibleName`/`AccessibleDescription` en todos los controles interactivos.
 - **Movimiento reducido:** `chkMovimientoReducido` reduce la frecuencia de actualización a ~30 FPS (`33 ms`), aplica suavizado exponencial en los indicadores y envía `BlnMovimientoReducido = true` en `ParametrosRenderizado`.
 - **Resoluciones y DPI:** Configurado con `AutoScaleMode.Dpi`, `<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>`, `MinimumSize = (960, 640)`, `TableLayoutPanel` y `FlowLayoutPanel`. Verificado sin superposiciones en `1024x768`, `1280x720` y `1920x1080`.
@@ -50,5 +50,5 @@ La interfaz simula un equipo de sonido digital original de tema oscuro organizad
 
 ## 5. Pruebas Ejecutadas y Limitaciones Conocidas
 
-- **Pruebas automatizadas (`AudioVision.Pruebas`):** 13 pruebas aprobadas cubriendo procesamiento de audio, flujos de usuario UX, contraste WCAG, `AccessibleName` y resoluciones `1024x768`, `1280x720` y `1920x1080`.
-- **Pendiente de prueba manual:** Escucha auditiva en tarjeta de sonido física con archivos MP3 reales y validación visual integrada con los visualizadores finales de Joseph (2D) y Esteban (3D).
+- **Pruebas automatizadas (`AudioVision.Pruebas`):** 13 pruebas aprobadas cubriendo procesamiento de audio, flujos de usuario UX, contraste WCAG de los 5 temas, `AccessibleName` y resoluciones `1024x768`, `1280x720` y `1920x1080`.
+- **Integración visual verificada:** Conectados los visualizadores finales de Joseph (2D con aros por banda, onda y espectro a ancho completo) y Esteban (3D con Bézier, B-Spline y Wireframe).

@@ -28,6 +28,23 @@ namespace AudioVision.Utilidades
     /// </summary>
     public static class PaletaEstilos
     {
+        public static readonly TemaVisual TemaRetroCromo = new TemaVisual
+        {
+            StrNombre = "Retro Cromo",
+            ClrFondoPrincipal = Color.FromArgb(10, 14, 26),
+            ClrFondoPanel = Color.FromArgb(16, 24, 42),
+            ClrFondoLienzo = Color.FromArgb(8, 12, 22),
+            ClrFondoControl = Color.FromArgb(28, 44, 74),
+            ClrTextoPrincipal = Color.FromArgb(242, 247, 255),
+            ClrTextoSecundario = Color.FromArgb(176, 196, 226),
+            ClrPrimario = Color.FromArgb(40, 150, 255),
+            ClrSecundario = Color.FromArgb(255, 80, 170),
+            ClrAcento = Color.FromArgb(170, 110, 255),
+            ClrBorde = Color.FromArgb(64, 96, 148),
+            ClrError = Color.FromArgb(255, 116, 128),
+            ClrExito = Color.FromArgb(96, 240, 180)
+        };
+
         public static readonly TemaVisual TemaNeonCian = new TemaVisual
         {
             StrNombre = "Neón Cian",
@@ -100,6 +117,7 @@ namespace AudioVision.Utilidades
         {
             return new[]
             {
+                TemaRetroCromo,
                 TemaNeonCian,
                 TemaAmbarEstudio,
                 TemaEsmeraldaPulso,

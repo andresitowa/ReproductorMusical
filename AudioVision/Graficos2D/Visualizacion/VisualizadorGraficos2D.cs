@@ -22,19 +22,23 @@ namespace AudioVision.Graficos2D.Visualizacion
         private readonly RecortadorCohenSutherland _objRecortadorLineas;
         private readonly RecortadorSutherlandHodgman _objRecortadorPoligonos;
 
-        private readonly ParlanteVirtual2D _objParlanteIzquierdo;
-        private readonly ParlanteVirtual2D _objParlanteDerecho;
         private readonly RenderizadorOndaDda _objRenderizadorOnda;
         private readonly RenderizadorEspectro2D _objRenderizadorEspectro;
 
-        private VentanaRecorte2D _objVentanaOnda = new VentanaRecorte2D(256, 20, 768, 220);
-        private VentanaRecorte2D _objVentanaEspectro = new VentanaRecorte2D(256, 240, 768, 560);
+        private VentanaRecorte2D _objVentanaOnda = new VentanaRecorte2D(16, 16, 1008, 240);
+        private VentanaRecorte2D _objVentanaEspectro = new VentanaRecorte2D(16, 256, 1008, 564);
         private DatosAudio _objDatosAudioActuales = new DatosAudio();
         private double _dblTiempoAnimacion;
+        private float _fltGravesSuavizado;
+        private float _fltMediosSuavizado;
+        private float _fltAgudosSuavizado;
 
-        public string StrNombreModo => "AudioVision 2D - Parlantes y Algoritmos Propios";
-        public ParlanteVirtual2D ObjParlanteIzquierdo => _objParlanteIzquierdo;
-        public ParlanteVirtual2D ObjParlanteDerecho => _objParlanteDerecho;
+        public string StrNombreModo => "AudioVision 2D - Aros y Algoritmos Propios";
+        public int IntRadioAnilloGraves { get; private set; }
+        public int IntRadioAnilloMedios { get; private set; }
+        public int IntRadioAnilloAgudos { get; private set; }
+        public int IntRadioElipseXActual { get; private set; }
+        public int IntRadioElipseYActual { get; private set; }
         public VentanaRecorte2D ObjVentanaOnda => _objVentanaOnda;
         public VentanaRecorte2D ObjVentanaEspectro => _objVentanaEspectro;
 
@@ -50,8 +54,6 @@ namespace AudioVision.Graficos2D.Visualizacion
             _objRecortadorLineas = new RecortadorCohenSutherland();
             _objRecortadorPoligonos = new RecortadorSutherlandHodgman();
 
-            _objParlanteIzquierdo = new ParlanteVirtual2D(20, 40, 220, 480, RolFrecuenciaParlante.GravesIzquierdo);
-            _objParlanteDerecho = new ParlanteVirtual2D(784, 40, 220, 480, RolFrecuenciaParlante.MediosAgudosDerecho);
             _objRenderizadorOnda = new RenderizadorOndaDda();
             _objRenderizadorEspectro = new RenderizadorEspectro2D(18);
             RecalcularRegiones(1024, 580);
@@ -68,8 +70,16 @@ namespace AudioVision.Graficos2D.Visualizacion
             double dblDeltaSegura = dblTiempoDelta > 0.0 ? dblTiempoDelta : (1.0 / 60.0);
             _dblTiempoAnimacion += dblDeltaSegura;
 
-            _objParlanteIzquierdo.Actualizar(_objDatosAudioActuales, dblDeltaSegura);
-            _objParlanteDerecho.Actualizar(_objDatosAudioActuales, dblDeltaSegura);
+            float fltFactorSuavizado = Math.Clamp((float)(dblDeltaSegura * 14.0), 0.15f, 1.0f);
+            float fltGraves = Math.Clamp(_objDatosAudioActuales.FltEnergiaGraves, 0f, 1.5f);
+            float fltMedios = Math.Clamp(_objDatosAudioActuales.FltEnergiaMedios, 0f, 1.5f);
+            float fltAgudos = Math.Clamp(_objDatosAudioActuales.FltEnergiaAgudos, 0f, 1.5f);
+
+            _fltGravesSuavizado += (fltGraves - _fltGravesSuavizado) * fltFactorSuavizado;
+            _fltMediosSuavizado += (fltMedios - _fltMediosSuavizado) * fltFactorSuavizado;
+            _fltAgudosSuavizado += (fltAgudos - _fltAgudosSuavizado) * fltFactorSuavizado;
+
+            ActualizarRadiosAnillos(_objVentanaOnda);
             _objRenderizadorEspectro.Actualizar(_objDatosAudioActuales, dblDeltaSegura);
         }
 
@@ -85,26 +95,6 @@ namespace AudioVision.Graficos2D.Visualizacion
             }
 
             _objLienzo.Limpiar(objParametros.ClrColorFondo);
-
-            _objParlanteIzquierdo.Dibujar(
-                _objLienzo,
-                _objPoligonos,
-                _objBresenham,
-                _objCirculos,
-                _objElipses,
-                _objRelleno,
-                objParametros.ClrColorPrimario,
-                objParametros.ClrColorSecundario);
-
-            _objParlanteDerecho.Dibujar(
-                _objLienzo,
-                _objPoligonos,
-                _objBresenham,
-                _objCirculos,
-                _objElipses,
-                _objRelleno,
-                objParametros.ClrColorPrimario,
-                objParametros.ClrColorSecundario);
 
             DibujarEfectosGeometricosRecortados(
                 _objLienzo,
@@ -166,6 +156,40 @@ namespace AudioVision.Graficos2D.Visualizacion
             Punto2D ptoCentro = new Punto2D(
                 objVentana.IntXMin + (objVentana.IntAncho * 0.5f),
                 objVentana.IntYMin + (objVentana.IntAlto * 0.5f));
+
+            // Aros de pulso concéntricos por banda (graves, medios, agudos) y elipse envolvente
+            int intCentroX = objVentanaInterna.IntXMin + (objVentanaInterna.IntAncho / 2);
+            int intCentroY = objVentanaInterna.IntYMin + (objVentanaInterna.IntAlto / 2);
+            int intRadioMaximo = Math.Max(4, (Math.Min(objVentanaInterna.IntAncho, objVentanaInterna.IntAlto) / 2) - 2);
+
+            float fltGraves = _dblTiempoAnimacion > 0.0 ? _fltGravesSuavizado : Math.Clamp(objDatos.FltEnergiaGraves, 0f, 1.5f);
+            float fltMedios = _dblTiempoAnimacion > 0.0 ? _fltMediosSuavizado : Math.Clamp(objDatos.FltEnergiaMedios, 0f, 1.5f);
+            float fltAgudos = _dblTiempoAnimacion > 0.0 ? _fltAgudosSuavizado : Math.Clamp(objDatos.FltEnergiaAgudos, 0f, 1.5f);
+
+            int intRadioGraves = CalcularRadioAcotado(intRadioMaximo, 0.22f, 0.16f, fltGraves, 4);
+            int intRadioMedios = CalcularRadioAcotado(intRadioMaximo, 0.42f, 0.18f, fltMedios, 6);
+            int intRadioAgudos = CalcularRadioAcotado(intRadioMaximo, 0.62f, 0.20f, fltAgudos, 8);
+            int intRadioElipseX = CalcularRadioAcotado(intRadioMaximo, 0.78f, 0.20f, fltMedios, 8);
+            int intRadioElipseY = CalcularRadioAcotado(intRadioMaximo, 0.66f, 0.22f, fltAgudos, 6);
+
+            Color clrAcento = Color.FromArgb(
+                (clrColorPrimario.R + clrColorSecundario.R) / 2,
+                (clrColorPrimario.G + clrColorSecundario.G) / 2,
+                (clrColorPrimario.B + clrColorSecundario.B) / 2);
+            Color clrRellenoGraves = Color.FromArgb(
+                clrColorPrimario.R / 5,
+                clrColorPrimario.G / 5,
+                clrColorPrimario.B / 5);
+
+            _objCirculos.DibujarCirculo(objLienzoDestino, intCentroX, intCentroY, intRadioGraves, clrColorPrimario);
+            if (intRadioGraves >= 2 && clrRellenoGraves.ToArgb() != clrColorPrimario.ToArgb())
+            {
+                _objRelleno.RellenarFiguraCerrada(objLienzoDestino, intCentroX, intCentroY, clrRellenoGraves, clrColorPrimario);
+            }
+
+            _objCirculos.DibujarCirculo(objLienzoDestino, intCentroX, intCentroY, intRadioMedios, clrAcento);
+            _objCirculos.DibujarCirculo(objLienzoDestino, intCentroX, intCentroY, intRadioAgudos, clrColorSecundario);
+            _objElipses.DibujarElipse(objLienzoDestino, intCentroX, intCentroY, intRadioElipseX, intRadioElipseY, clrAcento);
 
             float fltBaseRadio = Math.Min(objVentana.IntAncho, objVentana.IntAlto) * 0.34f;
             float fltEnergia = Math.Clamp(objDatos.FltNivelRms + (objDatos.FltEnergiaGraves * 0.6f), 0f, 2.5f);
@@ -232,26 +256,38 @@ namespace AudioVision.Graficos2D.Visualizacion
         private void RecalcularRegiones(int intAnchoSeguro, int intAltoSeguro)
         {
             int intMargen = 16;
-            int intAnchoParlante = Math.Clamp((int)(intAnchoSeguro * 0.22f), 110, 240);
-            int intAltoParlante = Math.Max(140, intAltoSeguro - (2 * intMargen));
-
-            _objParlanteIzquierdo.ConfigurarDimensiones(intMargen, intMargen, intAnchoParlante, intAltoParlante);
-            _objParlanteDerecho.ConfigurarDimensiones(intAnchoSeguro - intMargen - intAnchoParlante, intMargen, intAnchoParlante, intAltoParlante);
-
-            int intCentroIzq = intMargen + intAnchoParlante + 16;
-            int intCentroDer = intAnchoSeguro - intMargen - intAnchoParlante - 16;
-            if (intCentroDer - intCentroIzq < 80)
-            {
-                intCentroIzq = intMargen + intAnchoParlante + 4;
-                intCentroDer = intCentroIzq + 80;
-            }
+            int intIzq = intMargen;
+            int intDer = Math.Max(intIzq + 80, intAnchoSeguro - intMargen);
 
             int intAltoOnda = Math.Max(70, (int)((intAltoSeguro - (3 * intMargen)) * 0.42f));
-            _objVentanaOnda = new VentanaRecorte2D(intCentroIzq, intMargen, intCentroDer, intMargen + intAltoOnda);
+            _objVentanaOnda = new VentanaRecorte2D(intIzq, intMargen, intDer, intMargen + intAltoOnda);
 
             int intInicioEspectroY = _objVentanaOnda.IntYMax + intMargen;
             int intFinEspectroY = Math.Max(intInicioEspectroY + 60, intAltoSeguro - intMargen);
-            _objVentanaEspectro = new VentanaRecorte2D(intCentroIzq, intInicioEspectroY, intCentroDer, intFinEspectroY);
+            _objVentanaEspectro = new VentanaRecorte2D(intIzq, intInicioEspectroY, intDer, intFinEspectroY);
+
+            ActualizarRadiosAnillos(_objVentanaOnda);
+        }
+
+        // Recalcula los radios de los aros de frecuencia y la elipse según la ventana activa
+        private void ActualizarRadiosAnillos(VentanaRecorte2D objVentana)
+        {
+            int intAnchoInterno = Math.Max(8, objVentana.IntAncho - 2);
+            int intAltoInterno = Math.Max(8, objVentana.IntAlto - 2);
+            int intRadioMaximo = Math.Max(4, (Math.Min(intAnchoInterno, intAltoInterno) / 2) - 2);
+
+            IntRadioAnilloGraves = CalcularRadioAcotado(intRadioMaximo, 0.22f, 0.16f, _fltGravesSuavizado, 4);
+            IntRadioAnilloMedios = CalcularRadioAcotado(intRadioMaximo, 0.42f, 0.18f, _fltMediosSuavizado, 6);
+            IntRadioAnilloAgudos = CalcularRadioAcotado(intRadioMaximo, 0.62f, 0.20f, _fltAgudosSuavizado, 8);
+            IntRadioElipseXActual = CalcularRadioAcotado(intRadioMaximo, 0.78f, 0.20f, _fltMediosSuavizado, 8);
+            IntRadioElipseYActual = CalcularRadioAcotado(intRadioMaximo, 0.66f, 0.22f, _fltAgudosSuavizado, 6);
+        }
+
+        private static int CalcularRadioAcotado(int intRadioMaximo, float fltBase, float fltGanancia, float fltEnergia, int intMinimo)
+        {
+            int intMinSeguro = Math.Min(intMinimo, intRadioMaximo);
+            int intCalculado = (int)MathF.Round(intRadioMaximo * (fltBase + (fltGanancia * fltEnergia)));
+            return Math.Clamp(intCalculado, intMinSeguro, intRadioMaximo);
         }
 
         /// <summary>

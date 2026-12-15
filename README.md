@@ -132,11 +132,17 @@ ReproductorMusical/
     │   └── IVistaPrincipal.cs
     ├── 📁 Controlador/                    # Coordinación MVC
     │   └── ControladorPrincipal.cs
-    ├── 📁 Vista/                          # Formularios Windows Forms
+    ├── 📁 Vista/                          # Formularios y controles retro Windows Forms
     │   ├── FrmPrincipal.cs
-    │   └── FrmPrincipal.Designer.cs
-    ├── 📁 Utilidades/                     # Constantes globales
-    │   └── ConstantesAudioVision.cs
+    │   ├── FrmPrincipal.Designer.cs
+    │   ├── BotonRetro.cs
+    │   ├── DeslizadorRetro.cs
+    │   ├── RenderizadorBandasRetro.cs
+    │   ├── ConversorNotaMusical.cs
+    │   └── DOCUMENTACION_UX.md
+    ├── 📁 Utilidades/                     # Constantes y paletas WCAG (incl. Retro Cromo)
+    │   ├── ConstantesAudioVision.cs
+    │   └── PaletaEstilos.cs
     └── 📁 Pruebas/                        # Escenarios y pruebas por módulo
         └── README.md
 ```
