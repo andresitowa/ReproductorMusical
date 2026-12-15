@@ -15,7 +15,7 @@ El espacio de nombres \texttt{AudioVision.Graficos2D} se divide en cinco subespa
     \item \texttt{AudioVision.Graficos2D.Rasterizacion}: contiene la clase de manipulación de píxeles \texttt{LienzoBitmap} y los rasterizadores \texttt{AlgoritmoDda}, \texttt{AlgoritmoBresenham}, \texttt{AlgoritmoCirculoPuntoMedio}, \texttt{AlgoritmoElipsePuntoMedio} y \texttt{ConstructorPoligonos2D}.
     \item \texttt{AudioVision.Graficos2D.Relleno}: implementa \texttt{AlgoritmoFloodFill} de forma iterativa.
     \item \texttt{AudioVision.Graficos2D.Recorte}: implementa \texttt{RecortadorCohenSutherland} y \texttt{RecortadorSutherlandHodgman}.
-    \item \texttt{AudioVision.Graficos2D.Visualizacion}: agrupa \texttt{ParlanteVirtual2D}, \texttt{RenderizadorOndaDda}, \texttt{RenderizadorEspectro2D} y la fachada \texttt{VisualizadorGraficos2D}, que implementa el contrato compartido \texttt{IVisualizador2D}.
+    \item \texttt{AudioVision.Graficos2D.Visualizacion}: agrupa \texttt{RenderizadorOndaDda}, \texttt{RenderizadorEspectro2D} y la fachada \texttt{VisualizadorGraficos2D}, que implementa el contrato compartido \texttt{IVisualizador2D}.
 \end{itemize}
 
 \subsubsection{Manipulación directa de píxeles en \texttt{LienzoBitmap}}
@@ -238,7 +238,7 @@ while (true)
 \end{lstlisting}
 
 \subsubsection{Aplicación dentro de AudioVision}
-Bresenham se emplea en \texttt{ConstructorPoligonos2D} para trazar las aristas del gabinete octagonal de cada parlante, las barras del espectro FFT y las figuras poligonales animadas; en \texttt{ParlanteVirtual2D} para las líneas divisorias acústicas; en \texttt{RenderizadorEspectro2D} para los indicadores de pico; y en \texttt{VisualizadorGraficos2D.DibujarAristasObjeto3D} (junto con \texttt{AlgoritmoBresenham.DibujarAristasMalla}) para que Esteban dibuje aristas de mallas 3D proyectadas.
+Bresenham se emplea en \texttt{ConstructorPoligonos2D} para trazar las barras del espectro FFT y las figuras poligonales animadas; en \texttt{RenderizadorEspectro2D} para los indicadores de pico; en \texttt{VisualizadorGraficos2D.DibujarEfectosGeometricosRecortados} para los rayos radiales recortados; y en \texttt{VisualizadorGraficos2D.DibujarAristasObjeto3D} (junto con \texttt{AlgoritmoBresenham.DibujarAristasMalla}) para que Esteban dibuje aristas de mallas 3D proyectadas.
 
 \subsubsection{Pruebas y resultados reales}
 En \texttt{PruebasBresenham} se validaron líneas horizontales y verticales en ambos sentidos, diagonales de $45^\circ$, los 8 octantes completos desde $(60,60)$ verificando la cantidad exacta $\max(|\Delta x|, |\Delta y|) + 1$, pendientes negativas ($-3/4$) y el trazado de aristas de malla ignorando índices inválidos.
@@ -325,7 +325,7 @@ while (intX < intY)
 \end{lstlisting}
 
 \subsubsection{Aplicación dentro de AudioVision}
-En \texttt{ParlanteVirtual2D}, este algoritmo dibuja las tres capas concéntricas de la membrana circular principal de cada altavoz (anillo de suspensión, cono del woofer y domo central) y los cuatro tornillos de montaje en las esquinas del gabinete.
+En \texttt{VisualizadorGraficos2D.DibujarEfectosGeometricosRecortados}, este algoritmo dibuja tres aros concéntricos de pulso estilo ecualizador circular neón detrás del hexágono: el anillo interior reacciona a graves, el intermedio a medios y el exterior a agudos.
 
 \subsubsection{Pruebas y resultados reales}
 En \texttt{PruebasCirculosElipses} se verificaron radios $0, 1, 8, 15$ y $40$, comprobando los cuatro puntos cardinales $(c_x \pm r, c_y)$ y $(c_x, c_y \pm r)$, la simetría exacta en los 8 octantes y la continuidad 8-conexa de todo el contorno (cada píxel del borde posee al menos dos vecinos 8-conexos, garantizando un contorno cerrado apto para \texttt{FloodFill}).
@@ -426,7 +426,7 @@ while (dblDx < dblDy)
 \end{lstlisting}
 
 \subsubsection{Aplicación dentro de AudioVision}
-En \texttt{ParlanteVirtual2D}, se dibuja la membrana elíptica superior (tweeter o radiador pasivo) de cada parlante con dos elipses concéntricas: anillo de suspensión y cono elíptico, cuyos semiejes horizontal y vertical se deforman dinámicamente con las bandas de frecuencia.
+En \texttt{VisualizadorGraficos2D.DibujarEfectosGeometricosRecortados}, se dibuja una elipse envolvente alrededor de los aros de pulso cuyo semieje horizontal crece con la energía suavizada de medios y cuyo semieje vertical crece con la energía suavizada de agudos.
 
 \subsubsection{Pruebas y resultados reales}
 En \texttt{PruebasCirculosElipses} se probaron elipses $(30,15)$, $(12,28)$, $(22,22)$ y los casos degenerados $(0,0)$ y $(5,0)$, verificando los cuatro extremos axiales, la simetría de 4 cuadrantes y la continuidad 8-conexa sin discontinuidades entre la Región 1 y la Región 2.
@@ -496,7 +496,7 @@ while (objPila.Count > 0)
 \end{lstlisting}
 
 \subsubsection{Aplicación dentro de AudioVision}
-Se utiliza mediante \texttt{RellenarFiguraCerrada} para rellenar de afuera hacia adentro el gabinete octagonal, los anillos de suspensión, los conos y el domo central de ambos parlantes en \texttt{ParlanteVirtual2D}, así como el interior de cada barra dinámica del espectro FFT en \texttt{RenderizadorEspectro2D}.
+Se utiliza mediante \texttt{RellenarFiguraCerrada} para rellenar el núcleo interior del aro de graves en \texttt{VisualizadorGraficos2D.DibujarEfectosGeometricosRecortados}, así como el interior de cada barra dinámica del espectro FFT en \texttt{RenderizadorEspectro2D}.
 
 \subsubsection{Pruebas y resultados reales}
 En \texttt{PruebasFloodFill} se comprobó el relleno exacto de un rectángulo $12\times12$ (100 píxeles interiores rellenados y bordes intactos), un círculo de radio $15$ ($>500$ píxeles sin fugas al exterior), una elipse $(16,10)$ ($>350$ píxeles), un hexágono regular ($>800$ píxeles), la contención exacta en un lienzo vacío $20\times20$ (400 píxeles) y el retorno de $0$ ante semillas inválidas o color repetido.
@@ -687,44 +687,30 @@ Recorta las barras poligonales del espectro FFT en \texttt{RenderizadorEspectro2
 En \texttt{PruebasSutherlandHodgman} se verificó la preservación de un triángulo interior (3 vértices), el descarte total de un polígono exterior (0 vértices), el recorte de un rectángulo parcialmente visible (4 vértices contenidos en la ventana), un triángulo sobresaliente convertido en trapecio de 4 vértices y un polígono mayor que toda la ventana recortado a sus 4 esquinas.
 
 % ==============================================================================
-\subsection{Diseño de los parlantes virtuales}\label{joseph:sec:parlantes}
+\subsection{Aros de pulso concéntricos por banda de frecuencia}\label{joseph:sec:parlantes}
 
-La clase \texttt{ParlanteVirtual2D} modela los altavoces izquierdo y derecho ubicados en los laterales del lienzo, dibujados y rellenados en orden estrictamente concéntrico de afuera hacia adentro para preservar contornos cerrados sin cruces internos:
+En la integración final con la vista retro de consola, los parlantes virtuales laterales fueron reemplazados por medidores VU/LED dedicados en la vista, liberando todo el ancho del lienzo 2D (con margen de 16~px) para la forma de onda y el espectro FFT. Para mantener visibles en pantalla \texttt{AlgoritmoCirculoPuntoMedio}, \texttt{AlgoritmoElipsePuntoMedio} y \texttt{AlgoritmoFloodFill}, \texttt{VisualizadorGraficos2D.DibujarEfectosGeometricosRecortados} dibuja detrás del hexágono un conjunto de aros de pulso concéntricos estrictamente acotados a la ventana interna:
 
 \begin{enumerate}
-    \item \textbf{Gabinete octagonal biselado}: \texttt{Poligono2D} de 8 vértices trazado con \texttt{ConstructorPoligonos2D} (Bresenham) y rellenado con \texttt{AlgoritmoFloodFill.RellenarFiguraCerrada}.
-    \item \textbf{Membrana elíptica superior}: dos elipses concéntricas (suspensión y cono) trazadas con \texttt{AlgoritmoElipsePuntoMedio} y rellenadas con \texttt{FloodFill}.
-    \item \textbf{Membrana circular inferior (woofer)}: tres círculos concéntricos (anillo exterior, cono principal y domo central) trazados con \texttt{AlgoritmoCirculoPuntoMedio} y rellenados sucesivamente con \texttt{FloodFill}.
-    \item \textbf{Detalles acústicos posteriores}: cuatro tornillos circulares en las esquinas y una línea divisoria horizontal mediante \texttt{AlgoritmoBresenham}.
+    \item \textbf{Aro interior (Graves)}: círculo trazado con \texttt{AlgoritmoCirculoPuntoMedio} en color primario y rellenado con \texttt{AlgoritmoFloodFill.RellenarFiguraCerrada}, cuyo radio (\texttt{IntRadioAnilloGraves}) crece con \texttt{FltEnergiaGraves}.
+    \item \textbf{Aro intermedio (Medios)}: círculo en color acento mezclado cuyo radio (\texttt{IntRadioAnilloMedios}) reacciona a \texttt{FltEnergiaMedios}.
+    \item \textbf{Aro exterior (Agudos)}: círculo en color secundario cuyo radio (\texttt{IntRadioAnilloAgudos}) reacciona a \texttt{FltEnergiaAgudos}.
+    \item \textbf{Elipse envolvente}: elipse trazada con \texttt{AlgoritmoElipsePuntoMedio} alrededor de los aros, con semieje horizontal (\texttt{IntRadioElipseXActual}) controlado por medios y semieje vertical (\texttt{IntRadioElipseYActual}) controlado por agudos.
 \end{enumerate}
 
-La sincronización con las frecuencias recibidas en \texttt{DatosAudio} se diferencia mediante la enumeración \texttt{RolFrecuenciaParlante}: el parlante izquierdo (\texttt{GravesIzquierdo}) responde a \texttt{FltEnergiaGraves} expandiendo su cono circular y ensanchando su elipse, mientras que el derecho (\texttt{MediosAgudosDerecho}) responde a \texttt{FltEnergiaMedios} en el cono circular y a \texttt{FltEnergiaAgudos} en la deformación vertical de la elipse superior.
+Todos los radios se suavizan en \texttt{VisualizadorGraficos2D.Actualizar} con factor $\text{Clamp}(\Delta t \cdot 14,\; 0.15,\; 1.0)$ y se acotan a $(\min(\text{ancho}, \text{alto}) / 2) - 2$ de la ventana interna para garantizar cero píxeles fuera de la región de recorte.
 
-\begin{lstlisting}[language={[Sharp]C}, caption={Sincronización diferenciada por banda en ParlanteVirtual2D.Actualizar.}, label={joseph:lst:parlantes}]
-if (_objRolFrecuencia == RolFrecuenciaParlante.GravesIzquierdo)
-{
-    float fltGraves = Math.Clamp(objDatosAudio.FltEnergiaGraves, 0f, 1.5f);
-    _fltEnergiaSuavizada += (fltGraves - _fltEnergiaSuavizada) * fltFactorSuavizado;
-    FltIntensidadActual = _fltEnergiaSuavizada;
+\begin{lstlisting}[language={[Sharp]C}, caption={Suavizado de energías y cálculo de radios en VisualizadorGraficos2D.Actualizar.}, label={joseph:lst:parlantes}]
+float fltFactorSuavizado = Math.Clamp((float)(dblDeltaSegura * 14.0), 0.15f, 1.0f);
+float fltGraves = Math.Clamp(_objDatosAudioActuales.FltEnergiaGraves, 0f, 1.5f);
+float fltMedios = Math.Clamp(_objDatosAudioActuales.FltEnergiaMedios, 0f, 1.5f);
+float fltAgudos = Math.Clamp(_objDatosAudioActuales.FltEnergiaAgudos, 0f, 1.5f);
 
-    float fltEscalaCono = 1.0f + (_fltEnergiaSuavizada * 0.34f);
-    float fltEscalaElipseX = 1.0f + (_fltEnergiaSuavizada * 0.28f);
-    float fltEscalaElipseY = 1.0f - (_fltEnergiaSuavizada * 0.14f);
-    AplicarDeformacionMembranas(fltEscalaCono, fltEscalaElipseX, fltEscalaElipseY);
-}
-else
-{
-    float fltMedios = Math.Clamp(objDatosAudio.FltEnergiaMedios, 0f, 1.5f);
-    float fltAgudos = Math.Clamp(objDatosAudio.FltEnergiaAgudos, 0f, 1.5f);
-    float fltCombinado = (fltMedios * 0.5f) + (fltAgudos * 0.5f);
-    _fltEnergiaSuavizada += (fltCombinado - _fltEnergiaSuavizada) * fltFactorSuavizado;
-    FltIntensidadActual = _fltEnergiaSuavizada;
+_fltGravesSuavizado += (fltGraves - _fltGravesSuavizado) * fltFactorSuavizado;
+_fltMediosSuavizado += (fltMedios - _fltMediosSuavizado) * fltFactorSuavizado;
+_fltAgudosSuavizado += (fltAgudos - _fltAgudosSuavizado) * fltFactorSuavizado;
 
-    float fltEscalaCono = 1.0f + (fltMedios * 0.26f);
-    float fltEscalaElipseX = 1.0f - (fltAgudos * 0.12f);
-    float fltEscalaElipseY = 1.0f + (fltAgudos * 0.42f);
-    AplicarDeformacionMembranas(fltEscalaCono, fltEscalaElipseX, fltEscalaElipseY);
-}
+ActualizarRadiosAnillos(_objVentanaOnda);
 \end{lstlisting}
 
 % ==============================================================================
@@ -802,7 +788,7 @@ Para validar cada módulo de forma independiente sin depender de la integración
 \hline
 \texttt{PruebasSutherlandHodgman} & Polígono interior, exterior, rectángulo parcial, triángulo sobresaliente y polígono mayor que la ventana. \\
 \hline
-\texttt{PruebasVisualizacion2D} & Reacción de parlantes a graves/medios/agudos, cero píxeles fuera de \texttt{VentanaRecorte2D} con datos extremos, ciclo \texttt{IVisualizador2D} y métodos para Esteban. \\
+\texttt{PruebasVisualizacion2D} & Reacción de aros y elipse a graves/medios/agudos, cero píxeles fuera de \texttt{VentanaRecorte2D} con datos extremos, ciclo \texttt{IVisualizador2D} y métodos para Esteban. \\
 \hline
 \end{tabular}
 \end{table}
@@ -856,7 +842,7 @@ El desarrollo se realizó exclusivamente en la rama \texttt{feature/joseph-grafi
 
 \begin{enumerate}
     \item La encapsulación de la memoria de píxeles en \texttt{LienzoBitmap} mediante \texttt{LockBits} y \texttt{Marshal.Copy} permitió implementar los siete algoritmos gráficos 2D clásicos sin recurrir a primitivas preconstruidas de dibujo, manteniendo una arquitectura MVC limpia y reutilizable.
-    \item La implementación iterativa de \texttt{AlgoritmoFloodFill} con pila explícita y marcado previo al apilamiento eliminó el riesgo de desbordamiento de pila y permitió rellenar de forma segura el gabinete y las membranas concéntricas de \texttt{ParlanteVirtual2D}, así como las barras dinámicas de \texttt{RenderizadorEspectro2D}.
+    \item La implementación iterativa de \texttt{AlgoritmoFloodFill} con pila explícita y marcado previo al apilamiento eliminó el riesgo de desbordamiento de pila y permitió rellenar de forma segura el núcleo del aro de graves en \texttt{VisualizadorGraficos2D}, así como las barras dinámicas de \texttt{RenderizadorEspectro2D}.
     \item La combinación de \texttt{RecortadorCohenSutherland} (para la forma de onda, rayos e indicadores de pico) y \texttt{RecortadorSutherlandHodgman} (para barras FFT y polígonos animados) garantiza que ningún elemento gráfico exceda los límites de su ventana asignada aun frente a amplitudes extremas de entrada.
     \item El desacoplamiento a través de \texttt{IVisualizador2D}, \texttt{DatosAudio} y los métodos públicos de apoyo en \texttt{VisualizadorGraficos2D} facilita la integración directa con el módulo de audio de Andrés y el trazado de curvas y aristas proyectadas del módulo 3D de Esteban.
 \end{enumerate}

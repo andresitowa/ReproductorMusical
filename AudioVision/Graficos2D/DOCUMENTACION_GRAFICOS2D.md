@@ -17,7 +17,7 @@ El módulo está organizado en cinco subespacios de nombres desacoplados del mó
 | `AudioVision.Graficos2D.Rasterizacion` | `LienzoBitmap`, `AlgoritmoDda`, `AlgoritmoBresenham`, `AlgoritmoCirculoPuntoMedio`, `AlgoritmoElipsePuntoMedio`, `ConstructorPoligonos2D` | Buffer de píxeles en `Bitmap` (`LockBits` + `Marshal.Copy`) y algoritmos de rasterización de primitivas. |
 | `AudioVision.Graficos2D.Relleno` | `AlgoritmoFloodFill` | Relleno iterativo por inundación (4-conexo) usando `Stack<(int, int)>`. |
 | `AudioVision.Graficos2D.Recorte` | `RecortadorCohenSutherland`, `RecortadorSutherlandHodgman` | Recorte de segmentos de recta y recorte de polígonos contra ventanas rectangulares. |
-| `AudioVision.Graficos2D.Visualizacion` | `ParlanteVirtual2D`, `RenderizadorOndaDda`, `RenderizadorEspectro2D`, `VisualizadorGraficos2D` | Construcción y animación de parlantes virtuales, forma de onda, espectro FFT y efectos geométricos recortados (`IVisualizador2D`). |
+| `AudioVision.Graficos2D.Visualizacion` | `RenderizadorOndaDda`, `RenderizadorEspectro2D`, `VisualizadorGraficos2D` | Forma de onda a ancho completo, espectro FFT, aros de pulso concéntricos por banda y efectos geométricos recortados (`IVisualizador2D`). |
 | `AudioVision.Pruebas.Graficos2D` | `AsercionesGraficos2D`, `SimuladorDatosAudio2D`, `PruebasDda`, `PruebasBresenham`, `PruebasCirculosElipses`, `PruebasFloodFill`, `PruebasCohenSutherland`, `PruebasSutherlandHodgman`, `PruebasVisualizacion2D`, `EjecutorPruebasGraficos2D` | Validación unitaria e integral con datos simulados. |
 
 ---
@@ -92,9 +92,9 @@ Procesa secuencialmente la lista de vértices contra los 4 bordes (`Izquierdo`, 
 
 | Elemento Visual | Algoritmos Aplicados |
 | :--- | :--- |
-| **Parlante izquierdo (Graves)** y **Parlante derecho (Medios/Agudos)** | `ConstructorPoligonos2D` (gabinete octagonal), `AlgoritmoBresenham` (aristas y divisoria), `AlgoritmoCirculoPuntoMedio` (woofer, suspensión, domo y tornillos), `AlgoritmoElipsePuntoMedio` (tweeter / radiador elíptico), `AlgoritmoFloodFill` (relleno de gabinete y membranas). |
-| **Forma de onda en tiempo real** | `AlgoritmoDda` (conexión de muestras de amplitud) + `RecortadorCohenSutherland` (recorte dentro de `ObjVentanaOnda`). |
-| **Espectro de frecuencias FFT** | `ConstructorPoligonos2D` (barras rectangulares), `RecortadorSutherlandHodgman` (recorte de barras), `AlgoritmoFloodFill` (relleno de barras), `AlgoritmoBresenham` + `RecortadorCohenSutherland` (indicadores de pico). |
+| **Aros de pulso concéntricos y elipse envolvente (Graves, Medios, Agudos)** | `AlgoritmoCirculoPuntoMedio` (tres aros concéntricos por banda de frecuencia), `AlgoritmoFloodFill` (relleno del núcleo interior de graves) y `AlgoritmoElipsePuntoMedio` (elipse reactiva a medios en X y agudos en Y), acotados dentro de la ventana interna en `DibujarEfectosGeometricosRecortados`. |
+| **Forma de onda en tiempo real (ancho completo)** | `AlgoritmoDda` (conexión de muestras de amplitud) + `RecortadorCohenSutherland` (recorte dentro de `ObjVentanaOnda`, con margen de 16 px). |
+| **Espectro de frecuencias FFT (ancho completo)** | `ConstructorPoligonos2D` (barras rectangulares), `RecortadorSutherlandHodgman` (recorte de barras), `AlgoritmoFloodFill` (relleno de barras), `AlgoritmoBresenham` + `RecortadorCohenSutherland` (indicadores de pico). |
 | **Efectos poligonales animados** | `ConstructorPoligonos2D.CrearPoligonoRegular`, `RecortadorSutherlandHodgman` (recorte de hexágono y diamante animados), `AlgoritmoBresenham` + `RecortadorCohenSutherland` (rayos radiales). |
 
 ---
