@@ -12,6 +12,7 @@ namespace AudioVision.Vista
         private Label lblSeparadorTiempo = null!;
         private Label lblTiempoTotal = null!;
         private Panel pnlEspacioNota = null!;
+        private Label lblNotaDominante = null!;
         private Label lblFps = null!;
         private Panel pnlContenedor = null!;
         private TableLayoutPanel tlpEquipoSonido = null!;
@@ -77,6 +78,7 @@ namespace AudioVision.Vista
             lblSeparadorTiempo = new Label();
             lblTiempoTotal = new Label();
             pnlEspacioNota = new Panel();
+            lblNotaDominante = new Label();
             lblFps = new Label();
             pnlContenedor = new Panel();
             tlpEquipoSonido = new TableLayoutPanel();
@@ -122,6 +124,7 @@ namespace AudioVision.Vista
             pnlEncabezado.SuspendLayout();
             tlpEncabezado.SuspendLayout();
             flpTiempoLcd.SuspendLayout();
+            pnlEspacioNota.SuspendLayout();
             pnlContenedor.SuspendLayout();
             tlpEquipoSonido.SuspendLayout();
             pnlParlanteIzquierdo.SuspendLayout();
@@ -228,11 +231,20 @@ namespace AudioVision.Vista
             lblTiempoTotal.Name = "lblTiempoTotal";
             lblTiempoTotal.Text = "00:00";
 
-            // pnlEspacioNota (reservado para etiqueta de nota dominante)
+            // pnlEspacioNota (nota dominante y frecuencia en pantalla LCD)
             pnlEspacioNota.BackColor = Color.Transparent;
+            pnlEspacioNota.Controls.Add(lblNotaDominante);
             pnlEspacioNota.Dock = DockStyle.Fill;
             pnlEspacioNota.Margin = new Padding(4, 0, 4, 0);
             pnlEspacioNota.Name = "pnlEspacioNota";
+
+            // lblNotaDominante
+            lblNotaDominante.Dock = DockStyle.Fill;
+            lblNotaDominante.Font = new Font("Consolas", 9F, FontStyle.Bold);
+            lblNotaDominante.ForeColor = Color.FromArgb(170, 110, 255);
+            lblNotaDominante.Name = "lblNotaDominante";
+            lblNotaDominante.Text = "-- · -- Hz";
+            lblNotaDominante.TextAlign = ContentAlignment.MiddleCenter;
 
             // lblFps
             lblFps.AutoSize = true;
@@ -645,6 +657,7 @@ namespace AudioVision.Vista
             ((System.ComponentModel.ISupportInitialize)picMedidorAgudos).EndInit();
             ((System.ComponentModel.ISupportInitialize)trkProgreso).EndInit();
             ((System.ComponentModel.ISupportInitialize)trkVolumen).EndInit();
+            pnlEspacioNota.ResumeLayout(false);
             flpTiempoLcd.ResumeLayout(false);
             flpTiempoLcd.PerformLayout();
             pnlEncabezado.ResumeLayout(false);

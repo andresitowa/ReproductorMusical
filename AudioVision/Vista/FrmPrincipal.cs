@@ -19,6 +19,7 @@ namespace AudioVision.Vista
         private readonly ControladorPrincipal _objControlador;
         private readonly Stopwatch _objCronometroFotograma = new Stopwatch();
         private readonly Stopwatch _objCronometroFps = new Stopwatch();
+        private readonly Stopwatch _objCronometroNota = Stopwatch.StartNew();
         private readonly ParametrosRenderizado _objParametrosRenderizado = new ParametrosRenderizado();
         private readonly RenderizadorBandasRetro _objRenderizadorGraves = new RenderizadorBandasRetro();
         private readonly RenderizadorBandasRetro _objRenderizadorMedios = new RenderizadorBandasRetro();
@@ -160,6 +161,22 @@ namespace AudioVision.Vista
             lblNivelGraves.Text = $"Nivel: {intGraves}%";
             lblNivelMedios.Text = $"Nivel: {intMedios}%";
             lblNivelAgudos.Text = $"Nivel: {intAgudos}%";
+
+            if (objDatos.ObjEstado != EstadoReproduccion.Reproduciendo)
+            {
+                if (lblNotaDominante.Text != "-- · -- Hz")
+                {
+                    lblNotaDominante.Text = "-- · -- Hz";
+                }
+            }
+            else if (_objCronometroNota.Elapsed.TotalSeconds >= 0.15)
+            {
+                _objCronometroNota.Restart();
+                string strNota = ConversorNotaMusical.ObtenerNota(objDatos.FltFrecuenciaDominanteHz);
+                lblNotaDominante.Text = strNota == "--"
+                    ? "-- · -- Hz"
+                    : $"{strNota} · {MathF.Round(objDatos.FltFrecuenciaDominanteHz):0} Hz";
+            }
         }
 
         private void RenderizarMedidoresBandas(DatosAudio objDatos, double dblTiempoDelta)
@@ -314,6 +331,7 @@ namespace AudioVision.Vista
 
             lblTituloApp.ForeColor = _objTemaActual.ClrPrimario;
             lblPista.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblNotaDominante.ForeColor = _objTemaActual.ClrAcento;
             lblFps.ForeColor = _objTemaActual.ClrTextoSecundario;
             lblParlanteIzquierdo.ForeColor = _objTemaActual.ClrPrimario;
             lblTituloMedios.ForeColor = _objTemaActual.ClrAcento;
@@ -394,6 +412,7 @@ namespace AudioVision.Vista
             tipAyuda.SetToolTip(cmbTemas, "Cambiar paleta de colores de la interfaz y visualizaciones");
             tipAyuda.SetToolTip(chkMovimientoReducido, "Reduce la intensidad de las animaciones y evita destellos");
             tipAyuda.SetToolTip(picVisualizador, "Área de visualización gráfica sincronizada en tiempo real");
+            tipAyuda.SetToolTip(lblNotaDominante, "Nota musical y frecuencia dominante");
 
             btnAbrir.AccessibleName = "Abrir archivo de audio";
             btnAbrir.AccessibleDescription = "Abre el diálogo para seleccionar un archivo MP3 o WAV";
@@ -422,6 +441,7 @@ namespace AudioVision.Vista
             picMedidorAgudos.AccessibleName = "Medidor de agudos";
             lblEstado.AccessibleName = "Estado actual del reproductor";
             lblPista.AccessibleName = "Nombre de la pista cargada";
+            lblNotaDominante.AccessibleName = "Nota dominante";
         }
 
         private void ConfigurarAccesibilidadYFoco()
