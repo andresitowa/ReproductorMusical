@@ -24,7 +24,7 @@ namespace AudioVision.Vista
         private readonly RenderizadorBandasRetro _objRenderizadorMedios = new RenderizadorBandasRetro();
         private readonly RenderizadorBandasRetro _objRenderizadorAgudos = new RenderizadorBandasRetro();
         private Bitmap? _objBitmapLienzo;
-        private TemaVisual _objTemaActual = PaletaEstilos.TemaNeonCian;
+        private TemaVisual _objTemaActual = PaletaEstilos.TemaRetroCromo;
         private float _fltGravesSuavizado;
         private float _fltMediosSuavizado;
         private float _fltAgudosSuavizado;
@@ -296,7 +296,7 @@ namespace AudioVision.Vista
 
         public void AplicarTemaVisual(TemaVisual objTema)
         {
-            _objTemaActual = objTema ?? PaletaEstilos.TemaNeonCian;
+            _objTemaActual = objTema ?? PaletaEstilos.TemaRetroCromo;
 
             BackColor = _objTemaActual.ClrFondoPrincipal;
             pnlContenedor.BackColor = _objTemaActual.ClrFondoPrincipal;
