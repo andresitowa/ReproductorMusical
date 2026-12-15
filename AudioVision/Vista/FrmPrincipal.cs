@@ -19,12 +19,14 @@ namespace AudioVision.Vista
         private readonly Stopwatch _objCronometroFotograma = new Stopwatch();
         private readonly Stopwatch _objCronometroFps = new Stopwatch();
         private readonly ParametrosRenderizado _objParametrosRenderizado = new ParametrosRenderizado();
-        private readonly RenderizadorHaloParlante _objRenderizadorParlanteIzq = new RenderizadorHaloParlante();
-        private readonly RenderizadorHaloParlante _objRenderizadorParlanteDer = new RenderizadorHaloParlante();
+        private readonly RenderizadorBandasRetro _objRenderizadorGraves = new RenderizadorBandasRetro();
+        private readonly RenderizadorBandasRetro _objRenderizadorMedios = new RenderizadorBandasRetro();
+        private readonly RenderizadorBandasRetro _objRenderizadorAgudos = new RenderizadorBandasRetro();
         private Bitmap? _objBitmapLienzo;
         private TemaVisual _objTemaActual = PaletaEstilos.TemaNeonCian;
         private float _fltGravesSuavizado;
-        private float _fltMediosAgudosSuavizado;
+        private float _fltMediosSuavizado;
+        private float _fltAgudosSuavizado;
         private int _intConteoFotogramas;
         private double _dblFpsActuales;
         private bool _blnRenderizando;
@@ -90,7 +92,7 @@ namespace AudioVision.Vista
                 _objControlador.ActualizarFotograma(dblDelta);
                 DatosAudio objDatos = _objControlador.ObjUltimoSnapshot;
                 ActualizarIndicadoresAudio(objDatos);
-                RenderizarHalosParlantes(objDatos, dblDelta);
+                RenderizarMedidoresBandas(objDatos, dblDelta);
                 RenderizarEnBitmap(dblDelta);
                 ActualizarMedicionFps();
             }
@@ -141,65 +143,94 @@ namespace AudioVision.Vista
             float fltFactor = _objControlador.BlnMovimientoReducido ? 0.6f : 1.0f;
             float fltSuavizado = _objControlador.BlnMovimientoReducido ? 0.18f : 0.65f;
             float fltObjetivoGraves = objDatos.FltEnergiaGraves * 100f * fltFactor;
-            float fltObjetivoMediosAgudos = ((objDatos.FltEnergiaMedios + objDatos.FltEnergiaAgudos) * 0.5f) * 100f * fltFactor;
+            float fltObjetivoMedios = objDatos.FltEnergiaMedios * 100f * fltFactor;
+            float fltObjetivoAgudos = objDatos.FltEnergiaAgudos * 100f * fltFactor;
 
             _fltGravesSuavizado += (fltObjetivoGraves - _fltGravesSuavizado) * fltSuavizado;
-            _fltMediosAgudosSuavizado += (fltObjetivoMediosAgudos - _fltMediosAgudosSuavizado) * fltSuavizado;
+            _fltMediosSuavizado += (fltObjetivoMedios - _fltMediosSuavizado) * fltSuavizado;
+            _fltAgudosSuavizado += (fltObjetivoAgudos - _fltAgudosSuavizado) * fltSuavizado;
 
             int intGraves = Math.Clamp((int)Math.Round(_fltGravesSuavizado), 0, 100);
-            int intMediosAgudos = Math.Clamp((int)Math.Round(_fltMediosAgudosSuavizado), 0, 100);
+            int intMedios = Math.Clamp((int)Math.Round(_fltMediosSuavizado), 0, 100);
+            int intAgudos = Math.Clamp((int)Math.Round(_fltAgudosSuavizado), 0, 100);
 
-            prgGraves.Value = intGraves;
             lblNivelGraves.Text = $"Nivel: {intGraves}%";
-            prgMediosAgudos.Value = intMediosAgudos;
-            lblNivelMediosAgudos.Text = $"Nivel: {intMediosAgudos}%";
+            lblNivelMedios.Text = $"Nivel: {intMedios}%";
+            lblNivelAgudos.Text = $"Nivel: {intAgudos}%";
         }
 
-        private void RenderizarHalosParlantes(DatosAudio objDatos, double dblTiempoDelta)
+        private void RenderizarMedidoresBandas(DatosAudio objDatos, double dblTiempoDelta)
         {
-            if (picParlanteIzquierdo.ClientSize.Width > 16 && picParlanteIzquierdo.ClientSize.Height > 16)
+            ActualizarPictureBoxMedidor(
+                picMedidorGraves,
+                _objRenderizadorGraves,
+                objDatos.FltEnergiaGraves,
+                20f,
+                250f,
+                objDatos,
+                dblTiempoDelta,
+                _objTemaActual.ClrPrimario,
+                _objTemaActual.ClrAcento);
+
+            ActualizarPictureBoxMedidor(
+                picMedidorMedios,
+                _objRenderizadorMedios,
+                objDatos.FltEnergiaMedios,
+                250f,
+                2000f,
+                objDatos,
+                dblTiempoDelta,
+                _objTemaActual.ClrAcento,
+                _objTemaActual.ClrPrimario);
+
+            ActualizarPictureBoxMedidor(
+                picMedidorAgudos,
+                _objRenderizadorAgudos,
+                objDatos.FltEnergiaAgudos,
+                2000f,
+                20000f,
+                objDatos,
+                dblTiempoDelta,
+                _objTemaActual.ClrSecundario,
+                _objTemaActual.ClrAcento);
+        }
+
+        private void ActualizarPictureBoxMedidor(
+            PictureBox picDestino,
+            RenderizadorBandasRetro objRenderizador,
+            float fltEnergia,
+            float fltHzMinimo,
+            float fltHzMaximo,
+            DatosAudio objDatos,
+            double dblTiempoDelta,
+            Color clrBase,
+            Color clrAcento)
+        {
+            if (picDestino.ClientSize.Width <= 16 || picDestino.ClientSize.Height <= 16)
             {
-                Bitmap? objBmpIzq = _objRenderizadorParlanteIzq.Renderizar(
-                    picParlanteIzquierdo.ClientSize.Width,
-                    picParlanteIzquierdo.ClientSize.Height,
-                    objDatos,
-                    dblTiempoDelta,
-                    blnEsGraves: true,
-                    _objControlador.BlnMovimientoReducido,
-                    _objTemaActual.ClrFondoLienzo,
-                    _objTemaActual.ClrPrimario,
-                    _objTemaActual.ClrSecundario,
-                    _objTemaActual.ClrAcento);
-
-                if (picParlanteIzquierdo.Image != objBmpIzq)
-                {
-                    picParlanteIzquierdo.Image = objBmpIzq;
-                }
-
-                picParlanteIzquierdo.Invalidate();
+                return;
             }
 
-            if (picParlanteDerecho.ClientSize.Width > 16 && picParlanteDerecho.ClientSize.Height > 16)
+            Bitmap? objBmp = objRenderizador.Renderizar(
+                picDestino.ClientSize.Width,
+                picDestino.ClientSize.Height,
+                fltEnergia,
+                fltHzMinimo,
+                fltHzMaximo,
+                objDatos,
+                dblTiempoDelta,
+                _objControlador.BlnMovimientoReducido,
+                _objTemaActual.ClrFondoLienzo,
+                clrBase,
+                clrAcento,
+                _objTemaActual.ClrError);
+
+            if (picDestino.Image != objBmp)
             {
-                Bitmap? objBmpDer = _objRenderizadorParlanteDer.Renderizar(
-                    picParlanteDerecho.ClientSize.Width,
-                    picParlanteDerecho.ClientSize.Height,
-                    objDatos,
-                    dblTiempoDelta,
-                    blnEsGraves: false,
-                    _objControlador.BlnMovimientoReducido,
-                    _objTemaActual.ClrFondoLienzo,
-                    _objTemaActual.ClrPrimario,
-                    _objTemaActual.ClrSecundario,
-                    _objTemaActual.ClrAcento);
-
-                if (picParlanteDerecho.Image != objBmpDer)
-                {
-                    picParlanteDerecho.Image = objBmpDer;
-                }
-
-                picParlanteDerecho.Invalidate();
+                picDestino.Image = objBmp;
             }
+
+            picDestino.Invalidate();
         }
 
         private void AsegurarBitmapLienzo()
@@ -270,8 +301,11 @@ namespace AudioVision.Vista
             pnlBarraInferior.BackColor = _objTemaActual.ClrFondoPanel;
             pnlParlanteIzquierdo.BackColor = _objTemaActual.ClrFondoPanel;
             pnlParlanteDerecho.BackColor = _objTemaActual.ClrFondoPanel;
-            picParlanteIzquierdo.BackColor = _objTemaActual.ClrFondoLienzo;
-            picParlanteDerecho.BackColor = _objTemaActual.ClrFondoLienzo;
+            pnlMedidorMedios.BackColor = _objTemaActual.ClrFondoPanel;
+            pnlMedidorAgudos.BackColor = _objTemaActual.ClrFondoPanel;
+            picMedidorGraves.BackColor = _objTemaActual.ClrFondoLienzo;
+            picMedidorMedios.BackColor = _objTemaActual.ClrFondoLienzo;
+            picMedidorAgudos.BackColor = _objTemaActual.ClrFondoLienzo;
             pnlUnidadCentral.BackColor = _objTemaActual.ClrFondoLienzo;
             picVisualizador.BackColor = _objTemaActual.ClrFondoLienzo;
 
@@ -279,9 +313,11 @@ namespace AudioVision.Vista
             lblPista.ForeColor = _objTemaActual.ClrTextoPrincipal;
             lblFps.ForeColor = _objTemaActual.ClrTextoSecundario;
             lblParlanteIzquierdo.ForeColor = _objTemaActual.ClrPrimario;
-            lblParlanteDerecho.ForeColor = _objTemaActual.ClrSecundario;
+            lblTituloMedios.ForeColor = _objTemaActual.ClrAcento;
+            lblTituloAgudos.ForeColor = _objTemaActual.ClrSecundario;
             lblNivelGraves.ForeColor = _objTemaActual.ClrTextoPrincipal;
-            lblNivelMediosAgudos.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblNivelMedios.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblNivelAgudos.ForeColor = _objTemaActual.ClrTextoPrincipal;
             lblTiempoActual.ForeColor = _objTemaActual.ClrTextoPrincipal;
             lblTiempoTotal.ForeColor = _objTemaActual.ClrTextoSecundario;
             lblVolumen.ForeColor = _objTemaActual.ClrTextoPrincipal;
@@ -351,6 +387,9 @@ namespace AudioVision.Vista
             chkMovimientoReducido.AccessibleDescription = "Atenúa animaciones rápidas para mayor comodidad visual";
             picVisualizador.AccessibleName = "Lienzo de visualización musical";
             picVisualizador.AccessibleDescription = "Muestra ondas, espectro, figuras, curvas y modelos 3D";
+            picMedidorGraves.AccessibleName = "Medidor de graves";
+            picMedidorMedios.AccessibleName = "Medidor de medios";
+            picMedidorAgudos.AccessibleName = "Medidor de agudos";
             lblEstado.AccessibleName = "Estado actual del reproductor";
             lblPista.AccessibleName = "Nombre de la pista cargada";
         }
@@ -895,18 +934,24 @@ namespace AudioVision.Vista
                 picVisualizador.Image = null;
             }
 
-            if (picParlanteIzquierdo is not null)
+            if (picMedidorGraves is not null)
             {
-                picParlanteIzquierdo.Image = null;
+                picMedidorGraves.Image = null;
             }
 
-            if (picParlanteDerecho is not null)
+            if (picMedidorMedios is not null)
             {
-                picParlanteDerecho.Image = null;
+                picMedidorMedios.Image = null;
             }
 
-            _objRenderizadorParlanteIzq.Dispose();
-            _objRenderizadorParlanteDer.Dispose();
+            if (picMedidorAgudos is not null)
+            {
+                picMedidorAgudos.Image = null;
+            }
+
+            _objRenderizadorGraves.Dispose();
+            _objRenderizadorMedios.Dispose();
+            _objRenderizadorAgudos.Dispose();
             _objBitmapLienzo?.Dispose();
             _objBitmapLienzo = null;
             _objControlador?.Dispose();

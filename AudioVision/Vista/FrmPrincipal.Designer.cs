@@ -12,16 +12,20 @@ namespace AudioVision.Vista
         private TableLayoutPanel tlpEquipoSonido = null!;
         private Panel pnlParlanteIzquierdo = null!;
         private Label lblParlanteIzquierdo = null!;
-        private PictureBox picParlanteIzquierdo = null!;
+        private PictureBox picMedidorGraves = null!;
         private Label lblNivelGraves = null!;
-        private ProgressBar prgGraves = null!;
         private Panel pnlUnidadCentral = null!;
         private PictureBox picVisualizador = null!;
         private Panel pnlParlanteDerecho = null!;
-        private Label lblParlanteDerecho = null!;
-        private PictureBox picParlanteDerecho = null!;
-        private Label lblNivelMediosAgudos = null!;
-        private ProgressBar prgMediosAgudos = null!;
+        private TableLayoutPanel tlpMedidoresDerecho = null!;
+        private Panel pnlMedidorMedios = null!;
+        private Label lblTituloMedios = null!;
+        private PictureBox picMedidorMedios = null!;
+        private Label lblNivelMedios = null!;
+        private Panel pnlMedidorAgudos = null!;
+        private Label lblTituloAgudos = null!;
+        private PictureBox picMedidorAgudos = null!;
+        private Label lblNivelAgudos = null!;
         private Panel pnlBarraInferior = null!;
         private TableLayoutPanel tlpControles = null!;
         private TableLayoutPanel tlpProgreso = null!;
@@ -71,16 +75,20 @@ namespace AudioVision.Vista
             tlpEquipoSonido = new TableLayoutPanel();
             pnlParlanteIzquierdo = new Panel();
             lblParlanteIzquierdo = new Label();
-            picParlanteIzquierdo = new PictureBox();
+            picMedidorGraves = new PictureBox();
             lblNivelGraves = new Label();
-            prgGraves = new ProgressBar();
             pnlUnidadCentral = new Panel();
             picVisualizador = new PictureBox();
             pnlParlanteDerecho = new Panel();
-            lblParlanteDerecho = new Label();
-            picParlanteDerecho = new PictureBox();
-            lblNivelMediosAgudos = new Label();
-            prgMediosAgudos = new ProgressBar();
+            tlpMedidoresDerecho = new TableLayoutPanel();
+            pnlMedidorMedios = new Panel();
+            lblTituloMedios = new Label();
+            picMedidorMedios = new PictureBox();
+            lblNivelMedios = new Label();
+            pnlMedidorAgudos = new Panel();
+            lblTituloAgudos = new Label();
+            picMedidorAgudos = new PictureBox();
+            lblNivelAgudos = new Label();
             pnlBarraInferior = new Panel();
             tlpControles = new TableLayoutPanel();
             tlpProgreso = new TableLayoutPanel();
@@ -114,9 +122,13 @@ namespace AudioVision.Vista
             pnlParlanteIzquierdo.SuspendLayout();
             pnlUnidadCentral.SuspendLayout();
             pnlParlanteDerecho.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)picParlanteIzquierdo).BeginInit();
+            tlpMedidoresDerecho.SuspendLayout();
+            pnlMedidorMedios.SuspendLayout();
+            pnlMedidorAgudos.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)picMedidorGraves).BeginInit();
             ((System.ComponentModel.ISupportInitialize)picVisualizador).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)picParlanteDerecho).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)picMedidorMedios).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)picMedidorAgudos).BeginInit();
             pnlBarraInferior.SuspendLayout();
             tlpControles.SuspendLayout();
             tlpProgreso.SuspendLayout();
@@ -203,11 +215,10 @@ namespace AudioVision.Vista
             tlpEquipoSonido.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tlpEquipoSonido.TabIndex = 0;
 
-            // pnlParlanteIzquierdo
+            // pnlParlanteIzquierdo (medidor GRAVES)
             pnlParlanteIzquierdo.BackColor = Color.FromArgb(20, 23, 34);
             pnlParlanteIzquierdo.BorderStyle = BorderStyle.FixedSingle;
-            pnlParlanteIzquierdo.Controls.Add(picParlanteIzquierdo);
-            pnlParlanteIzquierdo.Controls.Add(prgGraves);
+            pnlParlanteIzquierdo.Controls.Add(picMedidorGraves);
             pnlParlanteIzquierdo.Controls.Add(lblNivelGraves);
             pnlParlanteIzquierdo.Controls.Add(lblParlanteIzquierdo);
             pnlParlanteIzquierdo.Dock = DockStyle.Fill;
@@ -216,20 +227,20 @@ namespace AudioVision.Vista
             pnlParlanteIzquierdo.Padding = new Padding(8);
             pnlParlanteIzquierdo.TabIndex = 0;
 
-            // picParlanteIzquierdo
-            picParlanteIzquierdo.BackColor = Color.FromArgb(16, 18, 26);
-            picParlanteIzquierdo.Dock = DockStyle.Fill;
-            picParlanteIzquierdo.Name = "picParlanteIzquierdo";
-            picParlanteIzquierdo.SizeMode = PictureBoxSizeMode.Normal;
-            picParlanteIzquierdo.TabStop = false;
+            // picMedidorGraves
+            picMedidorGraves.BackColor = Color.FromArgb(16, 18, 26);
+            picMedidorGraves.Dock = DockStyle.Fill;
+            picMedidorGraves.Name = "picMedidorGraves";
+            picMedidorGraves.SizeMode = PictureBoxSizeMode.Normal;
+            picMedidorGraves.TabStop = false;
 
             // lblParlanteIzquierdo
             lblParlanteIzquierdo.Dock = DockStyle.Top;
-            lblParlanteIzquierdo.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            lblParlanteIzquierdo.Font = new Font("Consolas", 9F, FontStyle.Bold);
             lblParlanteIzquierdo.ForeColor = Color.FromArgb(0, 212, 255);
-            lblParlanteIzquierdo.Height = 38;
+            lblParlanteIzquierdo.Height = 36;
             lblParlanteIzquierdo.Name = "lblParlanteIzquierdo";
-            lblParlanteIzquierdo.Text = "PARLANTE IZQ.\r\nGRAVES (20–250 Hz)";
+            lblParlanteIzquierdo.Text = "GRAVES\r\n20–250 Hz";
             lblParlanteIzquierdo.TextAlign = ContentAlignment.MiddleCenter;
 
             // lblNivelGraves
@@ -240,13 +251,6 @@ namespace AudioVision.Vista
             lblNivelGraves.Name = "lblNivelGraves";
             lblNivelGraves.Text = "Nivel: 0%";
             lblNivelGraves.TextAlign = ContentAlignment.MiddleCenter;
-
-            // prgGraves
-            prgGraves.Dock = DockStyle.Bottom;
-            prgGraves.Height = 16;
-            prgGraves.Maximum = 100;
-            prgGraves.Name = "prgGraves";
-            prgGraves.Style = ProgressBarStyle.Continuous;
 
             // pnlUnidadCentral
             pnlUnidadCentral.BackColor = Color.FromArgb(18, 20, 30);
@@ -266,50 +270,92 @@ namespace AudioVision.Vista
             picVisualizador.TabIndex = 0;
             picVisualizador.TabStop = false;
 
-            // pnlParlanteDerecho
+            // pnlParlanteDerecho (medidores MEDIOS y AGUDOS)
             pnlParlanteDerecho.BackColor = Color.FromArgb(20, 23, 34);
             pnlParlanteDerecho.BorderStyle = BorderStyle.FixedSingle;
-            pnlParlanteDerecho.Controls.Add(picParlanteDerecho);
-            pnlParlanteDerecho.Controls.Add(prgMediosAgudos);
-            pnlParlanteDerecho.Controls.Add(lblNivelMediosAgudos);
-            pnlParlanteDerecho.Controls.Add(lblParlanteDerecho);
+            pnlParlanteDerecho.Controls.Add(tlpMedidoresDerecho);
             pnlParlanteDerecho.Dock = DockStyle.Fill;
             pnlParlanteDerecho.Margin = new Padding(4);
             pnlParlanteDerecho.Name = "pnlParlanteDerecho";
-            pnlParlanteDerecho.Padding = new Padding(8);
+            pnlParlanteDerecho.Padding = new Padding(6);
             pnlParlanteDerecho.TabIndex = 2;
 
-            // picParlanteDerecho
-            picParlanteDerecho.BackColor = Color.FromArgb(16, 18, 26);
-            picParlanteDerecho.Dock = DockStyle.Fill;
-            picParlanteDerecho.Name = "picParlanteDerecho";
-            picParlanteDerecho.SizeMode = PictureBoxSizeMode.Normal;
-            picParlanteDerecho.TabStop = false;
+            // tlpMedidoresDerecho
+            tlpMedidoresDerecho.ColumnCount = 2;
+            tlpMedidoresDerecho.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tlpMedidoresDerecho.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tlpMedidoresDerecho.Controls.Add(pnlMedidorMedios, 0, 0);
+            tlpMedidoresDerecho.Controls.Add(pnlMedidorAgudos, 1, 0);
+            tlpMedidoresDerecho.Dock = DockStyle.Fill;
+            tlpMedidoresDerecho.Name = "tlpMedidoresDerecho";
+            tlpMedidoresDerecho.RowCount = 1;
+            tlpMedidoresDerecho.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
-            // lblParlanteDerecho
-            lblParlanteDerecho.Dock = DockStyle.Top;
-            lblParlanteDerecho.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
-            lblParlanteDerecho.ForeColor = Color.FromArgb(255, 110, 160);
-            lblParlanteDerecho.Height = 38;
-            lblParlanteDerecho.Name = "lblParlanteDerecho";
-            lblParlanteDerecho.Text = "PARLANTE DER.\r\nMEDIOS / AGUDOS";
-            lblParlanteDerecho.TextAlign = ContentAlignment.MiddleCenter;
+            // pnlMedidorMedios
+            pnlMedidorMedios.Controls.Add(picMedidorMedios);
+            pnlMedidorMedios.Controls.Add(lblNivelMedios);
+            pnlMedidorMedios.Controls.Add(lblTituloMedios);
+            pnlMedidorMedios.Dock = DockStyle.Fill;
+            pnlMedidorMedios.Margin = new Padding(0, 0, 3, 0);
+            pnlMedidorMedios.Name = "pnlMedidorMedios";
 
-            // lblNivelMediosAgudos
-            lblNivelMediosAgudos.Dock = DockStyle.Bottom;
-            lblNivelMediosAgudos.Font = new Font("Consolas", 9F, FontStyle.Regular);
-            lblNivelMediosAgudos.ForeColor = Color.FromArgb(220, 230, 245);
-            lblNivelMediosAgudos.Height = 24;
-            lblNivelMediosAgudos.Name = "lblNivelMediosAgudos";
-            lblNivelMediosAgudos.Text = "Nivel: 0%";
-            lblNivelMediosAgudos.TextAlign = ContentAlignment.MiddleCenter;
+            // lblTituloMedios
+            lblTituloMedios.Dock = DockStyle.Top;
+            lblTituloMedios.Font = new Font("Consolas", 8.5F, FontStyle.Bold);
+            lblTituloMedios.ForeColor = Color.FromArgb(162, 132, 255);
+            lblTituloMedios.Height = 36;
+            lblTituloMedios.Name = "lblTituloMedios";
+            lblTituloMedios.Text = "MEDIOS\r\n250–2000 Hz";
+            lblTituloMedios.TextAlign = ContentAlignment.MiddleCenter;
 
-            // prgMediosAgudos
-            prgMediosAgudos.Dock = DockStyle.Bottom;
-            prgMediosAgudos.Height = 16;
-            prgMediosAgudos.Maximum = 100;
-            prgMediosAgudos.Name = "prgMediosAgudos";
-            prgMediosAgudos.Style = ProgressBarStyle.Continuous;
+            // picMedidorMedios
+            picMedidorMedios.BackColor = Color.FromArgb(16, 18, 26);
+            picMedidorMedios.Dock = DockStyle.Fill;
+            picMedidorMedios.Name = "picMedidorMedios";
+            picMedidorMedios.SizeMode = PictureBoxSizeMode.Normal;
+            picMedidorMedios.TabStop = false;
+
+            // lblNivelMedios
+            lblNivelMedios.Dock = DockStyle.Bottom;
+            lblNivelMedios.Font = new Font("Consolas", 8.5F, FontStyle.Regular);
+            lblNivelMedios.ForeColor = Color.FromArgb(220, 230, 245);
+            lblNivelMedios.Height = 24;
+            lblNivelMedios.Name = "lblNivelMedios";
+            lblNivelMedios.Text = "Nivel: 0%";
+            lblNivelMedios.TextAlign = ContentAlignment.MiddleCenter;
+
+            // pnlMedidorAgudos
+            pnlMedidorAgudos.Controls.Add(picMedidorAgudos);
+            pnlMedidorAgudos.Controls.Add(lblNivelAgudos);
+            pnlMedidorAgudos.Controls.Add(lblTituloAgudos);
+            pnlMedidorAgudos.Dock = DockStyle.Fill;
+            pnlMedidorAgudos.Margin = new Padding(3, 0, 0, 0);
+            pnlMedidorAgudos.Name = "pnlMedidorAgudos";
+
+            // lblTituloAgudos
+            lblTituloAgudos.Dock = DockStyle.Top;
+            lblTituloAgudos.Font = new Font("Consolas", 8.5F, FontStyle.Bold);
+            lblTituloAgudos.ForeColor = Color.FromArgb(255, 118, 168);
+            lblTituloAgudos.Height = 36;
+            lblTituloAgudos.Name = "lblTituloAgudos";
+            lblTituloAgudos.Text = "AGUDOS\r\n2–20 kHz";
+            lblTituloAgudos.TextAlign = ContentAlignment.MiddleCenter;
+
+            // picMedidorAgudos
+            picMedidorAgudos.BackColor = Color.FromArgb(16, 18, 26);
+            picMedidorAgudos.Dock = DockStyle.Fill;
+            picMedidorAgudos.Name = "picMedidorAgudos";
+            picMedidorAgudos.SizeMode = PictureBoxSizeMode.Normal;
+            picMedidorAgudos.TabStop = false;
+
+            // lblNivelAgudos
+            lblNivelAgudos.Dock = DockStyle.Bottom;
+            lblNivelAgudos.Font = new Font("Consolas", 8.5F, FontStyle.Regular);
+            lblNivelAgudos.ForeColor = Color.FromArgb(220, 230, 245);
+            lblNivelAgudos.Height = 24;
+            lblNivelAgudos.Name = "lblNivelAgudos";
+            lblNivelAgudos.Text = "Nivel: 0%";
+            lblNivelAgudos.TextAlign = ContentAlignment.MiddleCenter;
 
             // pnlBarraInferior
             pnlBarraInferior.BackColor = Color.FromArgb(22, 24, 34);
@@ -590,9 +636,10 @@ namespace AudioVision.Vista
             StartPosition = FormStartPosition.CenterScreen;
             Text = "AudioVision — Reproductor Musical y Visualizador en Tiempo Real";
 
-            ((System.ComponentModel.ISupportInitialize)picParlanteIzquierdo).EndInit();
+            ((System.ComponentModel.ISupportInitialize)picMedidorGraves).EndInit();
             ((System.ComponentModel.ISupportInitialize)picVisualizador).EndInit();
-            ((System.ComponentModel.ISupportInitialize)picParlanteDerecho).EndInit();
+            ((System.ComponentModel.ISupportInitialize)picMedidorMedios).EndInit();
+            ((System.ComponentModel.ISupportInitialize)picMedidorAgudos).EndInit();
             ((System.ComponentModel.ISupportInitialize)trkProgreso).EndInit();
             ((System.ComponentModel.ISupportInitialize)trkVolumen).EndInit();
             pnlEncabezado.ResumeLayout(false);
@@ -601,6 +648,9 @@ namespace AudioVision.Vista
             pnlParlanteIzquierdo.ResumeLayout(false);
             pnlUnidadCentral.ResumeLayout(false);
             pnlUnidadCentral.PerformLayout();
+            pnlMedidorMedios.ResumeLayout(false);
+            pnlMedidorAgudos.ResumeLayout(false);
+            tlpMedidoresDerecho.ResumeLayout(false);
             pnlParlanteDerecho.ResumeLayout(false);
             tlpEquipoSonido.ResumeLayout(false);
             tlpEquipoSonido.PerformLayout();
