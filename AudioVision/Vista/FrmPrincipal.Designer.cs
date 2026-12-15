@@ -555,51 +555,56 @@ namespace AudioVision.Vista
 
             // lblEfecto
             lblEfecto.AutoSize = true;
-            lblEfecto.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+            lblEfecto.Font = new Font("Consolas", 8.5F, FontStyle.Regular);
             lblEfecto.ForeColor = Color.FromArgb(200, 210, 228);
-            lblEfecto.Margin = new Padding(8, 6, 4, 0);
+            lblEfecto.Margin = new Padding(8, 7, 4, 0);
             lblEfecto.Name = "lblEfecto";
             lblEfecto.Text = "Efecto:";
 
             // cmbEfectos
             cmbEfectos.BackColor = Color.FromArgb(30, 35, 50);
+            cmbEfectos.DrawMode = DrawMode.OwnerDrawFixed;
             cmbEfectos.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbEfectos.FlatStyle = FlatStyle.Flat;
-            cmbEfectos.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+            cmbEfectos.Font = new Font("Consolas", 8.5F, FontStyle.Regular);
             cmbEfectos.ForeColor = Color.White;
+            cmbEfectos.ItemHeight = 19;
             cmbEfectos.Margin = new Padding(0, 2, 10, 0);
             cmbEfectos.Name = "cmbEfectos";
-            cmbEfectos.Size = new Size(135, 25);
+            cmbEfectos.Size = new Size(140, 25);
             cmbEfectos.TabIndex = 7;
 
             // lblTema
             lblTema.AutoSize = true;
-            lblTema.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+            lblTema.Font = new Font("Consolas", 8.5F, FontStyle.Regular);
             lblTema.ForeColor = Color.FromArgb(200, 210, 228);
-            lblTema.Margin = new Padding(6, 6, 4, 0);
+            lblTema.Margin = new Padding(6, 7, 4, 0);
             lblTema.Name = "lblTema";
             lblTema.Text = "Color:";
 
             // cmbTemas
             cmbTemas.BackColor = Color.FromArgb(30, 35, 50);
+            cmbTemas.DrawMode = DrawMode.OwnerDrawFixed;
             cmbTemas.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbTemas.FlatStyle = FlatStyle.Flat;
-            cmbTemas.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+            cmbTemas.Font = new Font("Consolas", 8.5F, FontStyle.Regular);
             cmbTemas.ForeColor = Color.White;
+            cmbTemas.ItemHeight = 19;
             cmbTemas.Margin = new Padding(0, 2, 10, 0);
             cmbTemas.Name = "cmbTemas";
-            cmbTemas.Size = new Size(130, 25);
+            cmbTemas.Size = new Size(140, 25);
             cmbTemas.TabIndex = 8;
 
             // chkMovimientoReducido
             chkMovimientoReducido.AutoSize = true;
-            chkMovimientoReducido.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+            chkMovimientoReducido.FlatStyle = FlatStyle.Flat;
+            chkMovimientoReducido.Font = new Font("Consolas", 8.5F, FontStyle.Regular);
             chkMovimientoReducido.ForeColor = Color.FromArgb(220, 230, 245);
-            chkMovimientoReducido.Margin = new Padding(0, 6, 4, 0);
+            chkMovimientoReducido.Margin = new Padding(4, 6, 4, 0);
             chkMovimientoReducido.Name = "chkMovimientoReducido";
             chkMovimientoReducido.TabIndex = 9;
             chkMovimientoReducido.Text = "Mov. reducido";
-            chkMovimientoReducido.UseVisualStyleBackColor = true;
+            chkMovimientoReducido.UseVisualStyleBackColor = false;
 
             // tlpEstadoContextual
             tlpEstadoContextual.ColumnCount = 2;
@@ -613,13 +618,14 @@ namespace AudioVision.Vista
             tlpEstadoContextual.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tlpEstadoContextual.TabIndex = 3;
 
-            // lblEstado
+            // lblEstado (píldora LED)
             lblEstado.AutoSize = true;
             lblEstado.Dock = DockStyle.Fill;
-            lblEstado.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
-            lblEstado.ForeColor = Color.FromArgb(0, 212, 255);
-            lblEstado.Margin = new Padding(0, 0, 16, 0);
+            lblEstado.Font = new Font("Consolas", 8.5F, FontStyle.Bold);
+            lblEstado.ForeColor = Color.FromArgb(40, 150, 255);
+            lblEstado.Margin = new Padding(0, 2, 14, 2);
             lblEstado.Name = "lblEstado";
+            lblEstado.Padding = new Padding(20, 2, 10, 2);
             lblEstado.TabIndex = 0;
             lblEstado.Text = "Estado: Sin archivo";
             lblEstado.TextAlign = ContentAlignment.MiddleLeft;
@@ -627,7 +633,7 @@ namespace AudioVision.Vista
             // lblMensajeContextual
             lblMensajeContextual.AutoEllipsis = true;
             lblMensajeContextual.Dock = DockStyle.Fill;
-            lblMensajeContextual.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+            lblMensajeContextual.Font = new Font("Consolas", 8.5F, FontStyle.Regular);
             lblMensajeContextual.ForeColor = Color.FromArgb(200, 210, 228);
             lblMensajeContextual.Name = "lblMensajeContextual";
             lblMensajeContextual.TabIndex = 1;

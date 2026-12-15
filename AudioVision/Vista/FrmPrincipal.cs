@@ -386,7 +386,13 @@ namespace AudioVision.Vista
             cmbEfectos.ForeColor = _objTemaActual.ClrTextoPrincipal;
             cmbTemas.BackColor = _objTemaActual.ClrFondoControl;
             cmbTemas.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            chkMovimientoReducido.BackColor = _objTemaActual.ClrFondoPanel;
+            chkMovimientoReducido.FlatAppearance.BorderColor = _objTemaActual.ClrBorde;
+            chkMovimientoReducido.FlatAppearance.CheckedBackColor = _objTemaActual.ClrPrimario;
 
+            cmbEfectos.Invalidate();
+            cmbTemas.Invalidate();
+            lblEstado.Invalidate();
             pnlEncabezado.Invalidate();
             pnlParlanteIzquierdo.Invalidate();
             pnlUnidadCentral.Invalidate();
@@ -731,6 +737,61 @@ namespace AudioVision.Vista
                         1.4f);
                 };
             }
+
+            cmbEfectos.DrawItem += DibujarElementoComboRetro;
+            cmbTemas.DrawItem += DibujarElementoComboRetro;
+            lblEstado.Paint += DibujarPildoraEstado;
+        }
+
+        private void DibujarElementoComboRetro(object? objRemitente, DrawItemEventArgs objArgs)
+        {
+            if (objRemitente is not ComboBox objCombo || objArgs.Index < 0)
+            {
+                return;
+            }
+
+            bool blnSeleccionadoEnLista =
+                (objArgs.State & DrawItemState.Selected) == DrawItemState.Selected
+                && (objArgs.State & DrawItemState.ComboBoxEdit) == 0;
+
+            Color clrFondo = blnSeleccionadoEnLista ? _objTemaActual.ClrPrimario : _objTemaActual.ClrFondoControl;
+            Color clrTexto = blnSeleccionadoEnLista && PaletaEstilos.CalcularLuminanciaRelativa(_objTemaActual.ClrPrimario) > 0.35
+                ? _objTemaActual.ClrFondoLienzo
+                : _objTemaActual.ClrTextoPrincipal;
+
+            using SolidBrush objBrochaFondo = new SolidBrush(clrFondo);
+            using SolidBrush objBrochaTexto = new SolidBrush(clrTexto);
+            objArgs.Graphics.FillRectangle(objBrochaFondo, objArgs.Bounds);
+
+            string strTexto = objCombo.GetItemText(objCombo.Items[objArgs.Index]) ?? string.Empty;
+            Rectangle rectTexto = new Rectangle(objArgs.Bounds.X + 4, objArgs.Bounds.Y + 2, Math.Max(4, objArgs.Bounds.Width - 6), objArgs.Bounds.Height - 2);
+            objArgs.Graphics.DrawString(strTexto, objArgs.Font ?? objCombo.Font, objBrochaTexto, rectTexto);
+        }
+
+        private void DibujarPildoraEstado(object? objRemitente, PaintEventArgs objArgs)
+        {
+            Graphics grpLienzo = objArgs.Graphics;
+            grpLienzo.SmoothingMode = SmoothingMode.AntiAlias;
+            grpLienzo.Clear(_objTemaActual.ClrFondoPanel);
+
+            Rectangle rectPildora = new Rectangle(1, 2, Math.Max(16, lblEstado.Width - 3), Math.Max(14, lblEstado.Height - 5));
+            DibujarMarcoRedondeado(grpLienzo, rectPildora, rectPildora.Height / 2, _objTemaActual.ClrFondoLienzo, _objTemaActual.ClrBorde, 1.2f);
+
+            int intTamanoLed = 8;
+            int intLedY = rectPildora.Y + ((rectPildora.Height - intTamanoLed) / 2);
+            using (SolidBrush objBrochaLed = new SolidBrush(lblEstado.ForeColor))
+            {
+                grpLienzo.FillEllipse(objBrochaLed, rectPildora.X + 8, intLedY, intTamanoLed, intTamanoLed);
+            }
+
+            Rectangle rectTexto = new Rectangle(rectPildora.X + 20, rectPildora.Y, Math.Max(10, rectPildora.Width - 26), rectPildora.Height);
+            TextRenderer.DrawText(
+                grpLienzo,
+                lblEstado.Text,
+                lblEstado.Font,
+                rectTexto,
+                lblEstado.ForeColor,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
         }
 
         private static void DibujarMarcoRedondeado(
