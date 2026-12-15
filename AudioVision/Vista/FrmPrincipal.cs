@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
 using AudioVision.Controlador;
 using AudioVision.Graficos2D.Visualizacion;
 using AudioVision.Interfaces;
@@ -61,8 +62,10 @@ namespace AudioVision.Vista
             ConfigurarSelectores();
             ConfigurarAyudasContextuales();
             ConfigurarAccesibilidadYFoco();
+            ConfigurarMarcosRetro();
             ConectarEventos();
             AplicarTemaVisual(_objTemaActual);
+            AjustarDisenoPorResolucion();
             _objControlador.RegistrarReproductor(objReproductor);
             InicializarCicloVisual();
         }
@@ -297,7 +300,7 @@ namespace AudioVision.Vista
 
             BackColor = _objTemaActual.ClrFondoPrincipal;
             pnlContenedor.BackColor = _objTemaActual.ClrFondoPrincipal;
-            pnlEncabezado.BackColor = _objTemaActual.ClrFondoPanel;
+            pnlEncabezado.BackColor = _objTemaActual.ClrFondoPrincipal;
             pnlBarraInferior.BackColor = _objTemaActual.ClrFondoPanel;
             pnlParlanteIzquierdo.BackColor = _objTemaActual.ClrFondoPanel;
             pnlParlanteDerecho.BackColor = _objTemaActual.ClrFondoPanel;
@@ -319,6 +322,7 @@ namespace AudioVision.Vista
             lblNivelMedios.ForeColor = _objTemaActual.ClrTextoPrincipal;
             lblNivelAgudos.ForeColor = _objTemaActual.ClrTextoPrincipal;
             lblTiempoActual.ForeColor = _objTemaActual.ClrTextoPrincipal;
+            lblSeparadorTiempo.ForeColor = _objTemaActual.ClrTextoSecundario;
             lblTiempoTotal.ForeColor = _objTemaActual.ClrTextoSecundario;
             lblVolumen.ForeColor = _objTemaActual.ClrTextoPrincipal;
             lblEfecto.ForeColor = _objTemaActual.ClrTextoSecundario;
@@ -327,22 +331,48 @@ namespace AudioVision.Vista
             lblMensajeContextual.ForeColor = _objTemaActual.ClrTextoSecundario;
             chkMovimientoReducido.ForeColor = _objTemaActual.ClrTextoPrincipal;
 
-            Button[] arrBotones = { btnAbrir, btnReproducir, btnPausar, btnDetener, btnSilencio };
-            foreach (Button objBoton in arrBotones)
+            BotonRetro[] arrBotones = { btnAbrir, btnReproducir, btnPausar, btnDetener, btnSilencio };
+            foreach (BotonRetro objBoton in arrBotones)
             {
-                objBoton.BackColor = _objTemaActual.ClrFondoControl;
+                objBoton.ClrBase = _objTemaActual.ClrFondoControl;
+                objBoton.ClrBrillo = Color.FromArgb(
+                    Math.Min(255, _objTemaActual.ClrFondoControl.R + 48),
+                    Math.Min(255, _objTemaActual.ClrFondoControl.G + 56),
+                    Math.Min(255, _objTemaActual.ClrFondoControl.B + 70));
+                objBoton.ClrBorde = _objTemaActual.ClrBorde;
                 objBoton.ForeColor = _objTemaActual.ClrTextoPrincipal;
                 objBoton.FlatAppearance.BorderColor = _objTemaActual.ClrBorde;
             }
 
+            btnAbrir.ClrBorde = _objTemaActual.ClrPrimario;
             btnAbrir.FlatAppearance.BorderColor = _objTemaActual.ClrPrimario;
+            btnReproducir.ClrBase = Color.FromArgb(
+                (_objTemaActual.ClrPrimario.R * 2) / 3,
+                (_objTemaActual.ClrPrimario.G * 2) / 3,
+                (_objTemaActual.ClrPrimario.B * 2) / 3);
+            btnReproducir.ClrBrillo = _objTemaActual.ClrPrimario;
+            btnReproducir.ClrBorde = _objTemaActual.ClrPrimario;
             btnReproducir.FlatAppearance.BorderColor = _objTemaActual.ClrPrimario;
+
+            trkProgreso.BackColor = _objTemaActual.ClrFondoPanel;
+            trkProgreso.ClrCanal = _objTemaActual.ClrFondoLienzo;
+            trkProgreso.ClrRelleno = _objTemaActual.ClrPrimario;
+            trkProgreso.ClrPerilla = _objTemaActual.ClrTextoPrincipal;
+
+            trkVolumen.BackColor = _objTemaActual.ClrFondoPanel;
+            trkVolumen.ClrCanal = _objTemaActual.ClrFondoLienzo;
+            trkVolumen.ClrRelleno = _objTemaActual.ClrSecundario;
+            trkVolumen.ClrPerilla = _objTemaActual.ClrTextoPrincipal;
 
             cmbEfectos.BackColor = _objTemaActual.ClrFondoControl;
             cmbEfectos.ForeColor = _objTemaActual.ClrTextoPrincipal;
             cmbTemas.BackColor = _objTemaActual.ClrFondoControl;
             cmbTemas.ForeColor = _objTemaActual.ClrTextoPrincipal;
 
+            pnlEncabezado.Invalidate();
+            pnlParlanteIzquierdo.Invalidate();
+            pnlUnidadCentral.Invalidate();
+            pnlParlanteDerecho.Invalidate();
             picVisualizador.Invalidate();
         }
 
@@ -654,6 +684,62 @@ namespace AudioVision.Vista
             MostrarMensaje("Efecto", $"Modo {objModo} seleccionado mediante teclado.");
         }
 
+        private void ConfigurarMarcosRetro()
+        {
+            pnlEncabezado.Paint += (_, objArgs) =>
+            {
+                DibujarMarcoRedondeado(
+                    objArgs.Graphics,
+                    new Rectangle(10, 4, Math.Max(16, pnlEncabezado.Width - 21), Math.Max(16, pnlEncabezado.Height - 9)),
+                    10,
+                    _objTemaActual.ClrFondoLienzo,
+                    _objTemaActual.ClrPrimario,
+                    1.5f);
+            };
+
+            Panel[] arrPanelesZona = { pnlParlanteIzquierdo, pnlUnidadCentral, pnlParlanteDerecho };
+            foreach (Panel objPanel in arrPanelesZona)
+            {
+                objPanel.Paint += (_, objArgs) =>
+                {
+                    DibujarMarcoRedondeado(
+                        objArgs.Graphics,
+                        new Rectangle(1, 1, Math.Max(12, objPanel.Width - 3), Math.Max(12, objPanel.Height - 3)),
+                        10,
+                        Color.Empty,
+                        _objTemaActual.ClrBorde,
+                        1.4f);
+                };
+            }
+        }
+
+        private static void DibujarMarcoRedondeado(
+            Graphics grpLienzo,
+            Rectangle rectMarco,
+            int intRadio,
+            Color clrRelleno,
+            Color clrBorde,
+            float fltGrosor)
+        {
+            grpLienzo.SmoothingMode = SmoothingMode.AntiAlias;
+            int intDiametro = Math.Min(intRadio * 2, Math.Min(rectMarco.Width, rectMarco.Height));
+            using GraphicsPath objRuta = new GraphicsPath();
+            objRuta.AddArc(rectMarco.X, rectMarco.Y, intDiametro, intDiametro, 180, 90);
+            objRuta.AddArc(rectMarco.Right - intDiametro, rectMarco.Y, intDiametro, intDiametro, 270, 90);
+            objRuta.AddArc(rectMarco.Right - intDiametro, rectMarco.Bottom - intDiametro, intDiametro, intDiametro, 0, 90);
+            objRuta.AddArc(rectMarco.X, rectMarco.Bottom - intDiametro, intDiametro, intDiametro, 90, 90);
+            objRuta.CloseFigure();
+
+            if (!clrRelleno.IsEmpty)
+            {
+                using SolidBrush objBrocha = new SolidBrush(clrRelleno);
+                grpLienzo.FillPath(objBrocha, objRuta);
+            }
+
+            using Pen objLapiz = new Pen(clrBorde, fltGrosor);
+            grpLienzo.DrawPath(objLapiz, objRuta);
+        }
+
         private void AjustarDisenoPorResolucion()
         {
             if (tlpEquipoSonido.ColumnStyles.Count < 3)
@@ -662,14 +748,27 @@ namespace AudioVision.Vista
             }
 
             float fltPorcentajeLateral = ClientSize.Width >= 1600
-                ? 16F
+                ? 14F
                 : ClientSize.Width <= 1050
-                    ? 20F
-                    : 18F;
+                    ? 18F
+                    : 16F;
 
             tlpEquipoSonido.ColumnStyles[0].Width = fltPorcentajeLateral;
             tlpEquipoSonido.ColumnStyles[1].Width = 100F - (fltPorcentajeLateral * 2F);
             tlpEquipoSonido.ColumnStyles[2].Width = fltPorcentajeLateral;
+
+            // Centra horizontalmente los controles multimedia dentro de la consola inferior
+            int intAnchoControles = 0;
+            foreach (Control objControl in flpMultimedia.Controls)
+            {
+                intAnchoControles += objControl.Width + objControl.Margin.Horizontal;
+            }
+
+            int intMargenIzq = Math.Max(0, (flpMultimedia.ClientSize.Width - intAnchoControles) / 2);
+            if (flpMultimedia.Padding.Left != intMargenIzq)
+            {
+                flpMultimedia.Padding = new Padding(intMargenIzq, 2, 0, 0);
+            }
         }
 
         /// <summary>
@@ -777,7 +876,7 @@ namespace AudioVision.Vista
             int intPorcentaje = (int)Math.Round(_objControlador.FltVolumenActual * 100f);
             trkVolumen.Value = Math.Clamp(intPorcentaje, 0, 100);
             lblVolumen.Text = blnSilenciado ? "0%" : $"{intPorcentaje}%";
-            btnSilencio.Text = blnSilenciado ? "🔇 Activar" : "🔊 Silencio";
+            btnSilencio.ObjIcono = blnSilenciado ? IconoRetro.SinSonido : IconoRetro.Silencio;
             _blnActualizandoControles = false;
         }
 
