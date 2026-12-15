@@ -14,37 +14,41 @@ namespace AudioVision.Pruebas.Graficos2D
     {
         public static void EjecutarTodas()
         {
-            ProbarSincronizacionParlantesPorFrecuencia();
+            ProbarSincronizacionAnillosPorFrecuencia();
             ProbarLimitesRecorteOndaYEspectro();
             ProbarLimitesRecorteEfectosGeometricos();
             ProbarCicloCompletoVisualizadorYMetodosEsteban();
         }
 
-        private static void ProbarSincronizacionParlantesPorFrecuencia()
+        private static void ProbarSincronizacionAnillosPorFrecuencia()
         {
             using VisualizadorGraficos2D objVisualizador = new VisualizadorGraficos2D();
             objVisualizador.Inicializar(1024, 580);
 
             // Estado inicial en silencio
             objVisualizador.Actualizar(SimuladorDatosAudio2D.CrearSilencio(), 0.2);
-            int intRadioIzqBase = objVisualizador.ObjParlanteIzquierdo.IntRadioConoActual;
-            int intRadioDerBase = objVisualizador.ObjParlanteDerecho.IntRadioConoActual;
-            int intElipseDerYBase = objVisualizador.ObjParlanteDerecho.IntRadioElipseYActual;
+            int intRadioGravesBase = objVisualizador.IntRadioAnilloGraves;
+            int intRadioMediosBase = objVisualizador.IntRadioAnilloMedios;
+            int intRadioAgudosBase = objVisualizador.IntRadioAnilloAgudos;
+            int intElipseYBase = objVisualizador.IntRadioElipseYActual;
 
-            // Pulso de graves: debe expandir principalmente el parlante izquierdo
+            // Pulso de graves: debe expandir el anillo de graves
             objVisualizador.Actualizar(SimuladorDatosAudio2D.CrearPulsoGraves(1.0f), 0.2);
             AsercionesGraficos2D.VerificarVerdadero(
-                objVisualizador.ObjParlanteIzquierdo.IntRadioConoActual > intRadioIzqBase,
-                "Parlante izquierdo debe expandir su membrana circular ante energía de graves");
+                objVisualizador.IntRadioAnilloGraves > intRadioGravesBase,
+                "Anillo de graves debe expandir su radio ante energía de graves");
 
-            // Pulso de medios/agudos: debe expandir el parlante derecho
+            // Pulso de medios/agudos: debe expandir anillos de medios, agudos y la elipse Y
             objVisualizador.Actualizar(SimuladorDatosAudio2D.CrearPulsoMediosAgudos(1.0f, 1.0f), 0.2);
             AsercionesGraficos2D.VerificarVerdadero(
-                objVisualizador.ObjParlanteDerecho.IntRadioConoActual > intRadioDerBase,
-                "Parlante derecho debe expandir su membrana ante energía de medios");
+                objVisualizador.IntRadioAnilloMedios > intRadioMediosBase,
+                "Anillo de medios debe expandir su radio ante energía de medios");
             AsercionesGraficos2D.VerificarVerdadero(
-                objVisualizador.ObjParlanteDerecho.IntRadioElipseYActual > intElipseDerYBase,
-                "Membrana elíptica derecha debe deformarse ante energía de agudos");
+                objVisualizador.IntRadioAnilloAgudos > intRadioAgudosBase,
+                "Anillo de agudos debe expandir su radio ante energía de agudos");
+            AsercionesGraficos2D.VerificarVerdadero(
+                objVisualizador.IntRadioElipseYActual > intElipseYBase,
+                "Elipse envolvente debe expandir su radio Y ante energía de agudos");
         }
 
         private static void ProbarLimitesRecorteOndaYEspectro()
