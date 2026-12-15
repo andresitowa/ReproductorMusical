@@ -9,6 +9,14 @@ namespace AudioVision.Vista
     /// </summary>
     public class DeslizadorRetro : TrackBar
     {
+        private const int IntWmEraseBkgnd = 0x0014;
+        private const int IntWmMouseMove = 0x0200;
+        private const int IntWmLButtonDown = 0x0201;
+        private const int IntWmLButtonUp = 0x0202;
+        private const int IntWmMouseWheel = 0x020A;
+        private const int IntWmKeyDown = 0x0100;
+        private const int IntTbmSetPos = 0x0405;
+
         private Color _clrCanal = Color.FromArgb(24, 30, 44);
         private Color _clrRelleno = Color.FromArgb(40, 150, 255);
         private Color _clrPerilla = Color.FromArgb(190, 225, 255);
@@ -50,31 +58,66 @@ namespace AudioVision.Vista
         protected override void OnValueChanged(EventArgs objArgumentos)
         {
             base.OnValueChanged(objArgumentos);
-            Invalidate();
+            Invalidate(ClientRectangle, false);
         }
 
         protected override void OnScroll(EventArgs objArgumentos)
         {
             base.OnScroll(objArgumentos);
-            Invalidate();
+            Invalidate(ClientRectangle, false);
         }
 
         protected override void OnEnabledChanged(EventArgs objArgumentos)
         {
             base.OnEnabledChanged(objArgumentos);
-            Invalidate();
+            Invalidate(ClientRectangle, false);
         }
 
         protected override void OnGotFocus(EventArgs objArgumentos)
         {
             base.OnGotFocus(objArgumentos);
-            Invalidate();
+            Invalidate(ClientRectangle, false);
         }
 
         protected override void OnLostFocus(EventArgs objArgumentos)
         {
             base.OnLostFocus(objArgumentos);
-            Invalidate();
+            Invalidate(ClientRectangle, false);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs objArgumentos)
+        {
+            // El fondo completo se limpia en OnPaint con doble búfer para evitar parpadeo y rastros.
+        }
+
+        // Fuerza invalidación completa antes y después del arrastre nativo para evitar rastros de la perilla
+        protected override void WndProc(ref Message objMensaje)
+        {
+            if (objMensaje.Msg == IntWmEraseBkgnd)
+            {
+                objMensaje.Result = (IntPtr)1;
+                return;
+            }
+
+            bool blnRequiereRepintadoCompleto =
+                objMensaje.Msg == IntWmLButtonDown
+                || objMensaje.Msg == IntWmLButtonUp
+                || objMensaje.Msg == IntWmMouseWheel
+                || objMensaje.Msg == IntWmKeyDown
+                || objMensaje.Msg == IntTbmSetPos
+                || (objMensaje.Msg == IntWmMouseMove && (MouseButtons & MouseButtons.Left) == MouseButtons.Left);
+
+            if (blnRequiereRepintadoCompleto)
+            {
+                Invalidate(ClientRectangle, false);
+            }
+
+            base.WndProc(ref objMensaje);
+
+            if (blnRequiereRepintadoCompleto)
+            {
+                Invalidate(ClientRectangle, false);
+            }
         }
 
         // Dibuja el canal hundido, el progreso recorrido y la perilla cromada
@@ -88,7 +131,7 @@ namespace AudioVision.Vista
                 : BackColor;
             grpLienzo.Clear(clrFondo);
 
-            float fltRadioPerilla = Math.Clamp((Height - 8f) * 0.44f, 5f, 8.5f);
+            float fltRadioPerilla = Math.Clamp((Height - 10f) * 0.40f, 4.5f, 7.5f);
             float fltMargenX = fltRadioPerilla + 3f;
             float fltAnchoCanal = Math.Max(10f, Width - (fltMargenX * 2f));
             float fltAltoCanal = 6f;
