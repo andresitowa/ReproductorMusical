@@ -1,0 +1,862 @@
+\section{Módulo de Computación Gráfica Bidimensional}\label{joseph:sec:modulo2d}
+
+El módulo de computación gráfica bidimensional de \textbf{AudioVision} implementa desde cero la rasterización, el relleno, el recorte y la visualización reactiva al audio sobre \textbf{C\# (.NET 10)} y \textbf{Windows Forms}, siguiendo la arquitectura Modelo-Vista-Controlador (MVC), Programación Orientada a Objetos (POO) y notación húngara en español. A diferencia del uso de primitivas preconstruidas de alto nivel de GDI+ (como \texttt{DrawLine}, \texttt{DrawEllipse} o \texttt{FillPolygon}), toda la generación geométrica se ejecuta mediante manipulación directa de píxeles en memoria sobre un objeto \texttt{Bitmap}.
+
+\subsection{Rasterización de primitivas gráficas}\label{joseph:sec:rasterizacion}
+
+La rasterización consiste en convertir representaciones geométricas continuas o paramétricas (segmentos, circunferencias, elipses y polígonos) en un conjunto discreto de píxeles sobre una matriz bidimensional de pantalla o lienzo.
+
+\subsubsection{Organización del módulo}
+
+El espacio de nombres \texttt{AudioVision.Graficos2D} se divide en cinco subespacios de responsabilidades desacopladas del módulo de audio y del módulo 3D:
+
+\begin{itemize}
+    \item \texttt{AudioVision.Graficos2D.Entidades}: define las estructuras geométricas \texttt{Punto2D}, \texttt{Linea2D}, \texttt{Circulo2D}, \texttt{Elipse2D}, \texttt{Poligono2D} y \texttt{VentanaRecorte2D}.
+    \item \texttt{AudioVision.Graficos2D.Rasterizacion}: contiene la clase de manipulación de píxeles \texttt{LienzoBitmap} y los rasterizadores \texttt{AlgoritmoDda}, \texttt{AlgoritmoBresenham}, \texttt{AlgoritmoCirculoPuntoMedio}, \texttt{AlgoritmoElipsePuntoMedio} y \texttt{ConstructorPoligonos2D}.
+    \item \texttt{AudioVision.Graficos2D.Relleno}: implementa \texttt{AlgoritmoFloodFill} de forma iterativa.
+    \item \texttt{AudioVision.Graficos2D.Recorte}: implementa \texttt{RecortadorCohenSutherland} y \texttt{RecortadorSutherlandHodgman}.
+    \item \texttt{AudioVision.Graficos2D.Visualizacion}: agrupa \texttt{ParlanteVirtual2D}, \texttt{RenderizadorOndaDda}, \texttt{RenderizadorEspectro2D} y la fachada \texttt{VisualizadorGraficos2D}, que implementa el contrato compartido \texttt{IVisualizador2D}.
+\end{itemize}
+
+\subsubsection{Manipulación directa de píxeles en \texttt{LienzoBitmap}}
+
+Para evitar la sobrecarga de llamadas repetidas a \texttt{Bitmap.SetPixel}, la clase \texttt{LienzoBitmap} mantiene un arreglo lineal de enteros de 32 bits \texttt{\_arrPixeles} en formato \texttt{PixelFormat.Format32bppArgb}. Cada coordenada bidimensional $(x, y)$ dentro de las dimensiones $W = \texttt{IntAncho}$ y $H = \texttt{IntAlto}$ se mapea al índice lineal:
+
+\begin{equation}\label{joseph:eq:indice_pixel}
+\text{indice}(x, y) = y \cdot W + x, \quad \text{con } 0 \le x < W, \; 0 \le y < H.
+\end{equation}
+
+El método \texttt{EstaDentroLimites} valida la ecuación~\eqref{joseph:eq:indice_pixel} antes de leer o escribir en \texttt{\_arrPixeles}, evitando accesos fuera de rango. Cuando el cuadro termina de rasterizarse, \texttt{ObtenerBitmapActualizado} bloquea el búfer del \texttt{Bitmap} mediante \texttt{LockBits} y transfiere todo el arreglo con \texttt{Marshal.Copy}. El único uso de \texttt{System.Drawing.Graphics} en el módulo ocurre en \texttt{VisualizadorGraficos2D.Dibujar}, donde se ejecuta \texttt{grpLienzo.DrawImageUnscaled} para presentar en pantalla el \texttt{Bitmap} ya rasterizado.
+
+\begin{lstlisting}[language={[Sharp]C}, caption={Validación de límites y escritura de píxeles en LienzoBitmap.}, label={joseph:lst:lienzo}]
+public bool EstaDentroLimites(int intX, int intY)
+{
+    return intX >= 0 && intX < IntAncho && intY >= 0 && intY < IntAlto;
+}
+
+public bool EstablecerColorArgb(int intX, int intY, int intColorArgb)
+{
+    if (!EstaDentroLimites(intX, intY))
+    {
+        return false;
+    }
+
+    _arrPixeles[(intY * IntAncho) + intX] = intColorArgb;
+    _blnSincronizado = false;
+    return true;
+}
+\end{lstlisting}
+
+Para el trazado de polígonos arbitrarios, \texttt{ConstructorPoligonos2D} recorre la lista ordenada de vértices de \texttt{Poligono2D}, dibuja cada arista mediante \texttt{AlgoritmoBresenham} (o \texttt{AlgoritmoDda} en \texttt{DibujarPoligonoDda}) y cierra el contorno conectando el último vértice con el primero cuando \texttt{BlnCerrado} es verdadero y existen al menos tres vértices. Además provee los métodos de fábrica \texttt{CrearRectangulo} y \texttt{CrearPoligonoRegular}.
+
+% ==============================================================================
+\subsection{Algoritmo DDA}\label{joseph:sec:dda}
+
+\subsubsection{Definición}
+El Analizador Diferencial Digital (DDA, por sus siglas en inglés) es un algoritmo incremental de rasterización de segmentos de recta basado en la ecuación punto-pendiente, que muestrea la recta a intervalos unitarios a lo largo del eje de mayor variación.
+
+\subsubsection{Fundamento matemático y ecuaciones}
+Dado un segmento entre $P_0(x_0, y_0)$ y $P_1(x_1, y_1)$, se calculan las diferencias totales $\Delta x = x_1 - x_0$ y $\Delta y = y_1 - y_0$. El número de pasos se fija según el eje dominante:
+
+\begin{equation}\label{joseph:eq:dda_pasos}
+\text{pasos} = \max(|\Delta x|, |\Delta y|).
+\end{equation}
+
+Si $\text{pasos} = 0$, el segmento es degenerado (un solo punto). Para $\text{pasos} > 0$, los incrementos constantes por iteración son:
+
+\begin{equation}\label{joseph:eq:dda_incrementos}
+\text{inc}_x = \frac{\Delta x}{\text{pasos}}, \qquad \text{inc}_y = \frac{\Delta y}{\text{pasos}}.
+\end{equation}
+
+De esta forma, la coordenada del paso $k+1$ se obtiene como $x_{k+1} = x_k + \text{inc}_x$ y $y_{k+1} = y_k + \text{inc}_y$, redondeando cada posición con \texttt{MathF.Round} para seleccionar el píxel entero.
+
+\subsubsection{Procedimiento paso a paso}
+\begin{enumerate}
+    \item Calcular $\Delta x = x_1 - x_0$, $\Delta y = y_1 - y_0$ y $\text{pasos} = \max(|\Delta x|, |\Delta y|)$.
+    \item Si $\text{pasos} = 0$, pintar el píxel $(x_0, y_0)$ y finalizar.
+    \item Calcular $\text{inc}_x = \Delta x / \text{pasos}$ e $\text{inc}_y = \Delta y / \text{pasos}$.
+    \item Inicializar $x = x_0$ e $y = y_0$.
+    \item Iterar $k$ desde $0$ hasta $\text{pasos}$: pintar $(\text{Round}(x), \text{Round}(y))$ y actualizar $x \leftarrow x + \text{inc}_x$, $y \leftarrow y + \text{inc}_y$.
+\end{enumerate}
+
+\subsubsection{Pseudocódigo}
+\begin{verbatim}
+Algoritmo DDA(lienzo, x0, y0, x1, y1, color)
+    dx <- x1 - x0
+    dy <- y1 - y0
+    pasos <- max(|dx|, |dy|)
+    si pasos = 0 entonces
+        EstablecerPixel(lienzo, x0, y0, color)
+        retornar 1
+    fin si
+    incX <- dx / pasos
+    incY <- dy / pasos
+    x <- x0; y <- y0
+    para k <- 0 hasta pasos hacer
+        EstablecerPixel(lienzo, Redondear(x), Redondear(y), color)
+        x <- x + incX
+        y <- y + incY
+    fin para
+fin Algoritmo
+\end{verbatim}
+
+\subsubsection{Fragmento real del código C\#}
+\begin{lstlisting}[language={[Sharp]C}, caption={Implementación del método DibujarLinea en AlgoritmoDda.}, label={joseph:lst:dda}]
+public int DibujarLinea(LienzoBitmap objLienzo, int intX0, int intY0, int intX1, int intY1, Color clrColor)
+{
+    ArgumentNullException.ThrowIfNull(objLienzo);
+
+    int intDeltaX = intX1 - intX0;
+    int intDeltaY = intY1 - intY0;
+    int intPasos = Math.Max(Math.Abs(intDeltaX), Math.Abs(intDeltaY));
+
+    if (intPasos == 0)
+    {
+        return objLienzo.EstablecerPixel(intX0, intY0, clrColor) ? 1 : 0;
+    }
+
+    float fltIncrementoX = (float)intDeltaX / intPasos;
+    float fltIncrementoY = (float)intDeltaY / intPasos;
+    float fltX = intX0;
+    float fltY = intY0;
+    int intPixelesDibujados = 0;
+
+    for (int intPaso = 0; intPaso <= intPasos; intPaso++)
+    {
+        int intPixelX = (int)MathF.Round(fltX);
+        int intPixelY = (int)MathF.Round(fltY);
+
+        if (objLienzo.EstablecerPixel(intPixelX, intPixelY, clrColor))
+        {
+            intPixelesDibujados++;
+        }
+
+        fltX += fltIncrementoX;
+        fltY += fltIncrementoY;
+    }
+
+    return intPixelesDibujados;
+}
+\end{lstlisting}
+
+\subsubsection{Aplicación dentro de AudioVision}
+En \texttt{RenderizadorOndaDda}, el algoritmo DDA conecta pares consecutivos de muestras de amplitud temporal de \texttt{DatosAudio.ArrMuestrasOnda} para trazar la forma de onda y la línea base horizontal. Asimismo, \texttt{VisualizadorGraficos2D} expone \texttt{DibujarSegmentoCurvaDda} y \texttt{DibujarPolilineaCurvaDda} como métodos reutilizables para que el módulo 3D (Esteban) trace segmentos de curvas paramétricas.
+
+\subsubsection{Pruebas y resultados reales}
+En \texttt{PruebasDda} (\texttt{AudioVision/Pruebas/Graficos2D/PruebasDda.cs}) se implementaron seis casos de prueba: \texttt{ProbarLineaHorizontal} (verifica 21 píxeles exactos en $(10,20)\rightarrow(30,20)$ y sincronización con \texttt{Bitmap.GetPixel}), \texttt{ProbarLineaVertical} (21 píxeles en $(15,5)\rightarrow(15,25)$), \texttt{ProbarPendientesPositivasYNegativas} (pendientes $0 < m < 1$, $m > 1$ y sentido inverso $x_1 < x_0$), \texttt{ProbarSegmentoDegenerado} (1 píxel), \texttt{ProbarLimitesFueraDeLienzo} (recorte seguro en borde del lienzo con 6 píxeles visibles) y \texttt{ProbarPolilinea}. El código compila sin advertencias ni errores (\texttt{dotnet build AudioVision.sln}).
+
+% ==============================================================================
+\subsection{Algoritmo Bresenham}\label{joseph:sec:bresenham}
+
+\subsubsection{Definición}
+El algoritmo de Bresenham rasteriza segmentos de recta utilizando únicamente aritmética entera (sumas, restas y desplazamientos/multiplicaciones por 2), evitando operaciones en punto flotante y redondeos por iteración.
+
+\subsubsection{Fundamento matemático y ecuaciones}
+Para generalizar el algoritmo a los ocho octantes en un único ciclo, se definen las magnitudes absolutas $\Delta x = |x_1 - x_0|$ y $\Delta y = |y_1 - y_0|$, junto con los signos de avance $s_x = \text{signo}(x_1 - x_0) \in \{-1, +1\}$ y $s_y = \text{signo}(y_1 - y_0) \in \{-1, +1\}$. El parámetro de error acumulado inicia en:
+
+\begin{equation}\label{joseph:eq:bresenham_error}
+e_0 = \Delta x - \Delta y.
+\end{equation}
+
+En cada paso se evalúa $e_2 = 2 \cdot e_k$. Las reglas de decisión entera son:
+
+\begin{equation}\label{joseph:eq:bresenham_reglas}
+\text{Si } e_2 > -\Delta y \implies \begin{cases} e \leftarrow e - \Delta y \\ x \leftarrow x + s_x \end{cases}, \qquad
+\text{Si } e_2 < \Delta x \implies \begin{cases} e \leftarrow e + \Delta x \\ y \leftarrow y + s_y \end{cases}.
+\end{equation}
+
+\subsubsection{Procedimiento paso a paso}
+\begin{enumerate}
+    \item Calcular $\Delta x = |x_1 - x_0|$, $\Delta y = |y_1 - y_0|$, $s_x$ y $s_y$.
+    \item Inicializar $e = \Delta x - \Delta y$, $x = x_0$, $y = y_0$.
+    \item Pintar $(x, y)$. Si $x = x_1$ y $y = y_1$, terminar.
+    \item Calcular $e_2 = 2e$ y aplicar las condiciones de~\eqref{joseph:eq:bresenham_reglas}.
+    \item Repetir desde el paso 3 hasta alcanzar $(x_1, y_1)$.
+\end{enumerate}
+
+\subsubsection{Pseudocódigo}
+\begin{verbatim}
+Algoritmo Bresenham(lienzo, x0, y0, x1, y1, color)
+    dx <- |x1 - x0|; dy <- |y1 - y0|
+    sx <- si x0 < x1 entonces 1 sino -1
+    sy <- si y0 < y1 entonces 1 sino -1
+    error <- dx - dy
+    mientras verdadero hacer
+        EstablecerPixel(lienzo, x0, y0, color)
+        si x0 = x1 y y0 = y1 entonces salir
+        e2 <- 2 * error
+        si e2 > -dy entonces
+            error <- error - dy
+            x0 <- x0 + sx
+        fin si
+        si e2 < dx entonces
+            error <- error + dx
+            y0 <- y0 + sy
+        fin si
+    fin mientras
+fin Algoritmo
+\end{verbatim}
+
+\subsubsection{Fragmento real del código C\#}
+\begin{lstlisting}[language={[Sharp]C}, caption={Implementación entera en 8 octantes en AlgoritmoBresenham.}, label={joseph:lst:bresenham}]
+int intDeltaX = Math.Abs(intX1 - intX0);
+int intDeltaY = Math.Abs(intY1 - intY0);
+int intPasoX = intX0 < intX1 ? 1 : -1;
+int intPasoY = intY0 < intY1 ? 1 : -1;
+int intError = intDeltaX - intDeltaY;
+
+int intXActual = intX0;
+int intYActual = intY0;
+int intPixelesDibujados = 0;
+
+while (true)
+{
+    if (objLienzo.EstablecerPixel(intXActual, intYActual, clrColor))
+    {
+        intPixelesDibujados++;
+    }
+
+    if (intXActual == intX1 && intYActual == intY1)
+    {
+        break;
+    }
+
+    int intDobleError = 2 * intError;
+
+    if (intDobleError > -intDeltaY)
+    {
+        intError -= intDeltaY;
+        intXActual += intPasoX;
+    }
+
+    if (intDobleError < intDeltaX)
+    {
+        intError += intDeltaX;
+        intYActual += intPasoY;
+    }
+}
+\end{lstlisting}
+
+\subsubsection{Aplicación dentro de AudioVision}
+Bresenham se emplea en \texttt{ConstructorPoligonos2D} para trazar las aristas del gabinete octagonal de cada parlante, las barras del espectro FFT y las figuras poligonales animadas; en \texttt{ParlanteVirtual2D} para las líneas divisorias acústicas; en \texttt{RenderizadorEspectro2D} para los indicadores de pico; y en \texttt{VisualizadorGraficos2D.DibujarAristasObjeto3D} (junto con \texttt{AlgoritmoBresenham.DibujarAristasMalla}) para que Esteban dibuje aristas de mallas 3D proyectadas.
+
+\subsubsection{Pruebas y resultados reales}
+En \texttt{PruebasBresenham} se validaron líneas horizontales y verticales en ambos sentidos, diagonales de $45^\circ$, los 8 octantes completos desde $(60,60)$ verificando la cantidad exacta $\max(|\Delta x|, |\Delta y|) + 1$, pendientes negativas ($-3/4$) y el trazado de aristas de malla ignorando índices inválidos.
+
+% ==============================================================================
+\subsection{Punto medio para círculos}\label{joseph:sec:circulos}
+
+\subsubsection{Definición}
+El algoritmo de punto medio para circunferencias determina, mediante evaluación entera de una función implícita, qué píxel discreto se aproxima mejor al arco del segundo octante ($x \in [0, y]$) y replica cada punto por simetría en los ocho octantes.
+
+\subsubsection{Fundamento matemático y ecuaciones}
+La circunferencia centrada en el origen de radio $r$ cumple $f_{\text{circ}}(x, y) = x^2 + y^2 - r^2 = 0$. Partiendo de $(0, r)$, el parámetro de decisión entero inicial es:
+
+\begin{equation}\label{joseph:eq:circulo_p0}
+p_0 = 1 - r.
+\end{equation}
+
+En cada paso $x_k \leftarrow x_k + 1$, si el punto medio está dentro ($p_k < 0$), se mantiene $y_{k+1} = y_k$ y se actualiza:
+
+\begin{equation}\label{joseph:eq:circulo_dentro}
+p_{k+1} = p_k + 2x_{k+1} + 1.
+\end{equation}
+
+Si $p_k \ge 0$, se decrementa $y_{k+1} = y_k - 1$ y el parámetro se actualiza como:
+
+\begin{equation}\label{joseph:eq:circulo_fuera}
+p_{k+1} = p_k + 2(x_{k+1} - y_{k+1}) + 1.
+\end{equation}
+
+Por cada $(x, y)$ calculado se trazan los 8 puntos simétricos respecto a $(c_x, c_y)$: $(c_x \pm x, c_y \pm y)$ y $(c_x \pm y, c_y \pm x)$.
+
+\subsubsection{Procedimiento paso a paso}
+\begin{enumerate}
+    \item Validar $r \ge 0$; si $r = 0$, pintar únicamente $(c_x, c_y)$.
+    \item Inicializar $x = 0$, $y = r$ y $p = 1 - r$.
+    \item Trazar los 8 puntos simétricos de $(x, y)$.
+    \item Mientras $x < y$: incrementar $x$; si $p < 0$, actualizar según~\eqref{joseph:eq:circulo_dentro}; si $p \ge 0$, decrementar $y$ y actualizar según~\eqref{joseph:eq:circulo_fuera}; trazar los 8 puntos simétricos.
+\end{enumerate}
+
+\subsubsection{Pseudocódigo}
+\begin{verbatim}
+Algoritmo CirculoPuntoMedio(lienzo, cx, cy, r, color)
+    si r < 0 entonces retornar
+    si r = 0 entonces EstablecerPixel(lienzo, cx, cy, color); retornar
+    x <- 0; y <- r; p <- 1 - r
+    TrazarSimetria8(lienzo, cx, cy, x, y, color)
+    mientras x < y hacer
+        x <- x + 1
+        si p < 0 entonces
+            p <- p + 2 * x + 1
+        sino
+            y <- y - 1
+            p <- p + 2 * (x - y) + 1
+        fin si
+        TrazarSimetria8(lienzo, cx, cy, x, y, color)
+    fin mientras
+fin Algoritmo
+\end{verbatim}
+
+\subsubsection{Fragmento real del código C\#}
+\begin{lstlisting}[language={[Sharp]C}, caption={Bucle principal de AlgoritmoCirculoPuntoMedio.}, label={joseph:lst:circulo}]
+int intX = 0;
+int intY = intRadio;
+int intDecision = 1 - intRadio;
+
+TrazarSimetriaOchoPuntos(objLienzo, intCentroX, intCentroY, intX, intY, clrColor);
+
+while (intX < intY)
+{
+    intX++;
+
+    if (intDecision < 0)
+    {
+        intDecision += (2 * intX) + 1;
+    }
+    else
+    {
+        intY--;
+        intDecision += (2 * (intX - intY)) + 1;
+    }
+
+    TrazarSimetriaOchoPuntos(objLienzo, intCentroX, intCentroY, intX, intY, clrColor);
+}
+\end{lstlisting}
+
+\subsubsection{Aplicación dentro de AudioVision}
+En \texttt{ParlanteVirtual2D}, este algoritmo dibuja las tres capas concéntricas de la membrana circular principal de cada altavoz (anillo de suspensión, cono del woofer y domo central) y los cuatro tornillos de montaje en las esquinas del gabinete.
+
+\subsubsection{Pruebas y resultados reales}
+En \texttt{PruebasCirculosElipses} se verificaron radios $0, 1, 8, 15$ y $40$, comprobando los cuatro puntos cardinales $(c_x \pm r, c_y)$ y $(c_x, c_y \pm r)$, la simetría exacta en los 8 octantes y la continuidad 8-conexa de todo el contorno (cada píxel del borde posee al menos dos vecinos 8-conexos, garantizando un contorno cerrado apto para \texttt{FloodFill}).
+
+% ==============================================================================
+\subsection{Punto medio para elipses}\label{joseph:sec:elipses}
+
+\subsubsection{Definición}
+El algoritmo de punto medio para elipses rasteriza el primer cuadrante dividiéndolo en dos regiones según la pendiente de la tangente (menor o mayor a $-1$ en magnitud) y replica los puntos calculados mediante simetría de cuatro cuadrantes.
+
+\subsubsection{Fundamento matemático y ecuaciones}
+La elipse centrada en el origen con semiejes $r_x$ y $r_y$ satisface $f_{\text{elip}}(x, y) = r_y^2 x^2 + r_x^2 y^2 - r_x^2 r_y^2 = 0$. En \texttt{AlgoritmoElipsePuntoMedio} se utiliza precisión \texttt{double} para $r_x^2$ y $r_y^2$ a fin de prevenir desbordamientos enteros con radios grandes.
+
+\begin{itemize}
+    \item \textbf{Región 1} ($2 r_y^2 x < 2 r_x^2 y$): inicia en $(0, r_y)$ con parámetro inicial:
+    \begin{equation}\label{joseph:eq:elipse_p1}
+    p_{1,0} = r_y^2 - r_x^2 r_y + \frac{1}{4} r_x^2.
+    \end{equation}
+    Si $p_1 < 0$, $x$ avanza y $p_1 \leftarrow p_1 + 2 r_y^2 x + r_y^2$; de lo contrario $y$ decrementa y $p_1 \leftarrow p_1 + 2 r_y^2 x - 2 r_x^2 y + r_y^2$.
+
+    \item \textbf{Región 2} ($y \ge 0$): continúa desde el último $(x, y)$ de la Región 1 con parámetro inicial:
+    \begin{equation}\label{joseph:eq:elipse_p2}
+    p_{2,0} = r_y^2 \left(x + 0.5\right)^2 + r_x^2 (y - 1)^2 - r_x^2 r_y^2.
+    \end{equation}
+    Si $p_2 > 0$, $y$ decrementa y $p_2 \leftarrow p_2 - 2 r_x^2 y + r_x^2$; de lo contrario $x$ avanza y $p_2 \leftarrow p_2 + 2 r_y^2 x - 2 r_x^2 y + r_x^2$.
+\end{itemize}
+
+Por cada punto $(x, y)$ se trazan los 4 puntos simétricos $(c_x \pm x, c_y \pm y)$.
+
+\subsubsection{Procedimiento paso a paso}
+\begin{enumerate}
+    \item Gestionar casos degenerados ($r_x = 0$ o $r_y = 0$ como segmentos axiales o punto único).
+    \item Calcular $r_x^2$, $r_y^2$, $2r_x^2$, $2r_y^2$, iniciar $x = 0$, $y = r_y$, $\text{dx} = 0$, $\text{dy} = 2r_x^2 y$ y $p_1$ con~\eqref{joseph:eq:elipse_p1}.
+    \item Ejecutar el ciclo de la Región 1 mientras $\text{dx} < \text{dy}$, trazando simetría de 4 puntos.
+    \item Calcular $p_2$ con~\eqref{joseph:eq:elipse_p2} y ejecutar el ciclo de la Región 2 mientras $y \ge 0$.
+\end{enumerate}
+
+\subsubsection{Pseudocódigo}
+\begin{verbatim}
+Algoritmo ElipsePuntoMedio(lienzo, cx, cy, rx, ry, color)
+    rx2 <- rx * rx; ry2 <- ry * ry
+    x <- 0; y <- ry; dx <- 0; dy <- 2 * rx2 * y
+    p1 <- ry2 - (rx2 * ry) + (0.25 * rx2)
+    mientras dx < dy hacer
+        TrazarSimetria4(lienzo, cx, cy, x, y, color)
+        x <- x + 1; dx <- dx + 2 * ry2
+        si p1 < 0 entonces
+            p1 <- p1 + dx + ry2
+        sino
+            y <- y - 1; dy <- dy - 2 * rx2
+            p1 <- p1 + dx - dy + ry2
+        fin si
+    fin mientras
+    p2 <- ry2 * (x + 0.5)^2 + rx2 * (y - 1)^2 - rx2 * ry2
+    mientras y >= 0 hacer
+        TrazarSimetria4(lienzo, cx, cy, x, y, color)
+        y <- y - 1; dy <- dy - 2 * rx2
+        si p2 > 0 entonces
+            p2 <- p2 + rx2 - dy
+        sino
+            x <- x + 1; dx <- dx + 2 * ry2
+            p2 <- p2 + dx - dy + rx2
+        fin si
+    fin mientras
+fin Algoritmo
+\end{verbatim}
+
+\subsubsection{Fragmento real del código C\#}
+\begin{lstlisting}[language={[Sharp]C}, caption={Región 1 y Región 2 en AlgoritmoElipsePuntoMedio.}, label={joseph:lst:elipse}]
+double dblRxCuadrado = (double)intRadioX * intRadioX;
+double dblRyCuadrado = (double)intRadioY * intRadioY;
+double dblDosRxCuadrado = 2.0 * dblRxCuadrado;
+double dblDosRyCuadrado = 2.0 * dblRyCuadrado;
+
+int intX = 0;
+int intY = intRadioY;
+double dblDx = 0.0;
+double dblDy = dblDosRxCuadrado * intY;
+
+double dblDecision1 = dblRyCuadrado - (dblRxCuadrado * intRadioY) + (0.25 * dblRxCuadrado);
+
+while (dblDx < dblDy)
+{
+    TrazarSimetriaCuatroPuntos(objLienzo, intCentroX, intCentroY, intX, intY, clrColor);
+    intX++;
+    dblDx += dblDosRyCuadrado;
+    if (dblDecision1 < 0.0)
+    {
+        dblDecision1 += dblDx + dblRyCuadrado;
+    }
+    else
+    {
+        intY--;
+        dblDy -= dblDosRxCuadrado;
+        dblDecision1 += dblDx - dblDy + dblRyCuadrado;
+    }
+}
+\end{lstlisting}
+
+\subsubsection{Aplicación dentro de AudioVision}
+En \texttt{ParlanteVirtual2D}, se dibuja la membrana elíptica superior (tweeter o radiador pasivo) de cada parlante con dos elipses concéntricas: anillo de suspensión y cono elíptico, cuyos semiejes horizontal y vertical se deforman dinámicamente con las bandas de frecuencia.
+
+\subsubsection{Pruebas y resultados reales}
+En \texttt{PruebasCirculosElipses} se probaron elipses $(30,15)$, $(12,28)$, $(22,22)$ y los casos degenerados $(0,0)$ y $(5,0)$, verificando los cuatro extremos axiales, la simetría de 4 cuadrantes y la continuidad 8-conexa sin discontinuidades entre la Región 1 y la Región 2.
+
+% ==============================================================================
+\subsection{Relleno Flood Fill}\label{joseph:sec:floodfill}
+
+\subsubsection{Definición}
+El algoritmo Flood Fill (relleno por inundación) reemplaza el color de una región conexa homogénea a partir de un píxel semilla $(x_s, y_s)$, propagándose hacia sus vecinos adyacentes que comparten el color objetivo original.
+
+\subsubsection{Fundamento matemático y ecuaciones}
+Utilizando conectividad-4, el conjunto de vecinos válidos de un píxel $p(x, y)$ dentro de la región conexa $R$ con color objetivo $C_{\text{obj}}$ está dado por:
+
+\begin{equation}\label{joseph:eq:flood_vecinos}
+N_4(x, y) = \{(x+1, y),\; (x-1, y),\; (x, y+1),\; (x, y-1)\} \cap [0, W-1] \times [0, H-1].
+\end{equation}
+
+Para evitar el desbordamiento de la pila de llamadas (\texttt{StackOverflowException}) propio de las implementaciones recursivas en regiones grandes, la clase \texttt{AlgoritmoFloodFill} implementa una versión iterativa con pila explícita \texttt{Stack<(int IntX, int IntY)>}. Pintar el píxel con $C_{\text{nuevo}}$ justo antes de apilarlo garantiza que cada píxel entre a la pila como máximo una vez, evitando ciclos infinitos.
+
+\subsubsection{Procedimiento paso a paso}
+\begin{enumerate}
+    \item Verificar que la semilla $(x_s, y_s)$ esté dentro de los límites del lienzo.
+    \item Leer $C_{\text{obj}}$ en $(x_s, y_s)$. Si $C_{\text{obj}} = C_{\text{nuevo}}$ (o coincide con el color de borde en \texttt{RellenarFiguraCerrada}), retornar $0$.
+    \item Pintar $(x_s, y_s)$ con $C_{\text{nuevo}}$ y apilarlo en \texttt{objPila}.
+    \item Mientras \texttt{objPila} no esté vacía: desapilar $(x, y)$ e invocar \texttt{IntentarApilarVecino} sobre los cuatro vecinos de~\eqref{joseph:eq:flood_vecinos}.
+\end{enumerate}
+
+\subsubsection{Pseudocódigo}
+\begin{verbatim}
+Algoritmo FloodFillIterativo(lienzo, xs, ys, colorNuevo)
+    si no EstaDentroLimites(lienzo, xs, ys) entonces retornar 0
+    colorObj <- ObtenerColor(lienzo, xs, ys)
+    si colorObj = colorNuevo entonces retornar 0
+    pila <- PilaVacia()
+    EstablecerColor(lienzo, xs, ys, colorNuevo)
+    Apilar(pila, (xs, ys))
+    mientras pila no este vacia hacer
+        (x, y) <- Desapilar(pila)
+        para cada (vx, vy) en {(x+1,y), (x-1,y), (x,y+1), (x,y-1)} hacer
+            si EstaDentroLimites(lienzo, vx, vy) y ObtenerColor(lienzo, vx, vy) = colorObj entonces
+                EstablecerColor(lienzo, vx, vy, colorNuevo)
+                Apilar(pila, (vx, vy))
+            fin si
+        fin para
+    fin mientras
+fin Algoritmo
+\end{verbatim}
+
+\subsubsection{Fragmento real del código C\#}
+\begin{lstlisting}[language={[Sharp]C}, caption={Relleno iterativo con pila en AlgoritmoFloodFill.}, label={joseph:lst:floodfill}]
+Stack<(int IntX, int IntY)> objPila = new Stack<(int IntX, int IntY)>();
+objLienzo.EstablecerColorArgb(intSemillaX, intSemillaY, intColorNuevo);
+objPila.Push((intSemillaX, intSemillaY));
+
+int intPixelesRellenados = 0;
+
+while (objPila.Count > 0)
+{
+    (int intX, int intY) = objPila.Pop();
+    intPixelesRellenados++;
+
+    IntentarApilarVecino(objLienzo, objPila, intX + 1, intY, intColorObjetivo, intColorNuevo);
+    IntentarApilarVecino(objLienzo, objPila, intX - 1, intY, intColorObjetivo, intColorNuevo);
+    IntentarApilarVecino(objLienzo, objPila, intX, intY + 1, intColorObjetivo, intColorNuevo);
+    IntentarApilarVecino(objLienzo, objPila, intX, intY - 1, intColorObjetivo, intColorNuevo);
+}
+\end{lstlisting}
+
+\subsubsection{Aplicación dentro de AudioVision}
+Se utiliza mediante \texttt{RellenarFiguraCerrada} para rellenar de afuera hacia adentro el gabinete octagonal, los anillos de suspensión, los conos y el domo central de ambos parlantes en \texttt{ParlanteVirtual2D}, así como el interior de cada barra dinámica del espectro FFT en \texttt{RenderizadorEspectro2D}.
+
+\subsubsection{Pruebas y resultados reales}
+En \texttt{PruebasFloodFill} se comprobó el relleno exacto de un rectángulo $12\times12$ (100 píxeles interiores rellenados y bordes intactos), un círculo de radio $15$ ($>500$ píxeles sin fugas al exterior), una elipse $(16,10)$ ($>350$ píxeles), un hexágono regular ($>800$ píxeles), la contención exacta en un lienzo vacío $20\times20$ (400 píxeles) y el retorno de $0$ ante semillas inválidas o color repetido.
+
+% ==============================================================================
+\subsection{Recorte Cohen-Sutherland}\label{joseph:sec:cohen}
+
+\subsubsection{Definición}
+El algoritmo de Cohen-Sutherland recorta segmentos de recta contra una ventana rectangular $[X_{\min}, X_{\max}] \times [Y_{\min}, Y_{\max}]$ clasificando los extremos mediante códigos binarios de 4 bits (\textit{outcodes}) para descartar o aceptar segmentos rápidamente y calcular intersecciones solo cuando es necesario.
+
+\subsubsection{Fundamento matemático y ecuaciones}
+En coordenadas de pantalla (con eje $Y$ creciente hacia abajo), cada punto $(x, y)$ recibe un código de 4 bits formado por disyunción binaria (\texttt{OR}):
+
+\begin{equation}\label{joseph:eq:cohen_codigos}
+c(x, y) =
+\begin{cases}
+1 \; (0001_2) & \text{si } x < X_{\min} \text{ (Izquierda)}, \\
+2 \; (0010_2) & \text{si } x > X_{\max} \text{ (Derecha)}, \\
+4 \; (0100_2) & \text{si } y > Y_{\max} \text{ (Inferior)}, \\
+8 \; (1000_2) & \text{si } y < Y_{\min} \text{ (Superior)}.
+\end{cases}
+\end{equation}
+
+Sean $c_0$ y $c_1$ los códigos de los extremos:
+\begin{itemize}
+    \item \textbf{Aceptación trivial}: $(c_0 \mid c_1) = 0$.
+    \item \textbf{Rechazo trivial}: $(c_0 \land c_1) \neq 0$.
+\end{itemize}
+
+Para un extremo exterior, las intersecciones con los bordes horizontales o verticales se obtienen mediante interpolación paramétrica lineal:
+
+\begin{equation}\label{joseph:eq:cohen_interseccion}
+x = x_0 + \frac{(x_1 - x_0)(y_{\text{borde}} - y_0)}{y_1 - y_0}, \qquad
+y = y_0 + \frac{(y_1 - y_0)(x_{\text{borde}} - x_0)}{x_1 - x_0}.
+\end{equation}
+
+\subsubsection{Procedimiento paso a paso}
+\begin{enumerate}
+    \item Calcular $c_0$ y $c_1$ con~\eqref{joseph:eq:cohen_codigos}.
+    \item Si $(c_0 \mid c_1) = 0$, aceptar el segmento y retornar verdadero.
+    \item Si $(c_0 \land c_1) \neq 0$, rechazar el segmento y retornar falso.
+    \item Seleccionar un extremo con código distinto de cero, calcular su intersección según~\eqref{joseph:eq:cohen_interseccion} con el borde indicado por su bit activo, reemplazar ese extremo y recalcular su código.
+    \item Repetir hasta lograr aceptación o rechazo.
+\end{enumerate}
+
+\subsubsection{Pseudocódigo}
+\begin{verbatim}
+Algoritmo CohenSutherland(ventana, x0, y0, x1, y1)
+    c0 <- Codigo(x0, y0, ventana); c1 <- Codigo(x1, y1, ventana)
+    mientras verdadero hacer
+        si (c0 OR c1) = 0 entonces retornar Verdadero
+        si (c0 AND c1) != 0 entonces retornar Falso
+        cFuera <- si c0 != 0 entonces c0 sino c1
+        Calcular (xi, yi) en el borde activo de cFuera
+        si cFuera = c0 entonces
+            x0 <- xi; y0 <- yi; c0 <- Codigo(x0, y0, ventana)
+        sino
+            x1 <- xi; y1 <- yi; c1 <- Codigo(x1, y1, ventana)
+        fin si
+    fin mientras
+fin Algoritmo
+\end{verbatim}
+
+\subsubsection{Fragmento real del código C\#}
+\begin{lstlisting}[language={[Sharp]C}, caption={Cálculo de código de región en RecortadorCohenSutherland.}, label={joseph:lst:cohen}]
+public int CalcularCodigoRegion(float fltX, float fltY, VentanaRecorte2D objVentana)
+{
+    ArgumentNullException.ThrowIfNull(objVentana);
+
+    int intCodigo = IntCodigoDentro;
+
+    if (fltX < objVentana.IntXMin)
+    {
+        intCodigo |= IntCodigoIzquierda;
+    }
+    else if (fltX > objVentana.IntXMax)
+    {
+        intCodigo |= IntCodigoDerecha;
+    }
+
+    if (fltY < objVentana.IntYMin)
+    {
+        intCodigo |= IntCodigoSuperior;
+    }
+    else if (fltY > objVentana.IntYMax)
+    {
+        intCodigo |= IntCodigoInferior;
+    }
+
+    return intCodigo;
+}
+\end{lstlisting}
+
+\subsubsection{Aplicación dentro de AudioVision}
+Recorta cada segmento de la forma de onda en \texttt{RenderizadorOndaDda}, los indicadores de pico en \texttt{RenderizadorEspectro2D}, los rayos radiales animados en \texttt{VisualizadorGraficos2D} y opcionalmente las aristas 3D o segmentos de curvas que invoque el módulo de Esteban.
+
+\subsubsection{Pruebas y resultados reales}
+\texttt{PruebasCohenSutherland} validó los códigos de las regiones centrales, laterales y de esquina; la aceptación intacta de líneas interiores; el rechazo trivial y no trivial (diagonal de esquina $(0,15)\rightarrow(15,0)$); y el recorte exacto de líneas que atraviesan dos bordes opuestos o perpendiculares.
+
+% ==============================================================================
+\subsection{Recorte Sutherland-Hodgman}\label{joseph:sec:sutherland}
+
+\subsubsection{Definición}
+El algoritmo de Sutherland-Hodgman recorta un polígono definido por una secuencia ordenada de vértices procesándolo en cuatro etapas sucesivas, una por cada borde de la ventana rectangular ($X_{\min}$, $X_{\max}$, $Y_{\min}$, $Y_{\max}$).
+
+\subsubsection{Fundamento matemático y ecuaciones}
+Para cada arista dirigida desde $P_{\text{ant}}$ hasta $P_{\text{act}}$ respecto a un borde infinito, se evalúan cuatro casos de pertenencia:
+\begin{enumerate}
+    \item \textbf{Dentro $\rightarrow$ Dentro}: se agrega $P_{\text{act}}$.
+    \item \textbf{Dentro $\rightarrow$ Fuera}: se agrega la intersección $I$.
+    \item \textbf{Fuera $\rightarrow$ Dentro}: se agregan $I$ y $P_{\text{act}}$.
+    \item \textbf{Fuera $\rightarrow$ Fuera}: no se agrega ningún vértice.
+\end{enumerate}
+
+Siendo $\Delta x = x_{\text{act}} - x_{\text{ant}}$ y $\Delta y = y_{\text{act}} - y_{\text{ant}}$, la intersección $I$ con un borde vertical ($x = x_b$) o horizontal ($y = y_b$) se calcula con:
+
+\begin{equation}\label{joseph:eq:sutherland_inter}
+t_x = \frac{x_b - x_{\text{ant}}}{\Delta x}, \; I = (x_b, y_{\text{ant}} + t_x \Delta y), \qquad
+t_y = \frac{y_b - y_{\text{ant}}}{\Delta y}, \; I = (x_{\text{ant}} + t_y \Delta x, y_b).
+\end{equation}
+
+\subsubsection{Procedimiento paso a paso}
+\begin{enumerate}
+    \item Iniciar la lista de trabajo con los vértices originales del polígono.
+    \item Para cada borde en el orden \texttt{Izquierdo}, \texttt{Derecho}, \texttt{Superior}, \texttt{Inferior}:
+    \item Tomar como punto anterior el último vértice de la lista de entrada.
+    \item Recorrer cada vértice actual aplicando las cuatro reglas de transición e intersección~\eqref{joseph:eq:sutherland_inter}.
+    \item Usar la lista resultante como entrada del siguiente borde.
+\end{enumerate}
+
+\subsubsection{Pseudocódigo}
+\begin{verbatim}
+Algoritmo SutherlandHodgman(vertices, ventana)
+    salida <- copia(vertices)
+    para cada borde en [Izquierdo, Derecho, Superior, Inferior] hacer
+        entrada <- salida; salida <- []
+        si entrada esta vacia entonces salir
+        pAnt <- ultimo(entrada)
+        para cada pAct en entrada hacer
+            si Dentro(pAct, borde) entonces
+                si no Dentro(pAnt, borde) entonces
+                    agregar Interseccion(pAnt, pAct, borde) a salida
+                fin si
+                agregar pAct a salida
+            sino si Dentro(pAnt, borde) entonces
+                agregar Interseccion(pAnt, pAct, borde) a salida
+            fin si
+            pAnt <- pAct
+        fin para
+    fin para
+    retornar salida
+fin Algoritmo
+\end{verbatim}
+
+\subsubsection{Fragmento real del código C\#}
+\begin{lstlisting}[language={[Sharp]C}, caption={Procesamiento de aristas contra un borde en RecortadorSutherlandHodgman.}, label={joseph:lst:sutherland}]
+Punto2D ptoAnterior = lstEntrada[lstEntrada.Count - 1];
+bool blnAnteriorDentro = EstaDentroBorde(ptoAnterior, objVentana, objBorde);
+
+for (int intIndice = 0; intIndice < lstEntrada.Count; intIndice++)
+{
+    Punto2D ptoActual = lstEntrada[intIndice];
+    bool blnActualDentro = EstaDentroBorde(ptoActual, objVentana, objBorde);
+
+    if (blnActualDentro)
+    {
+        if (!blnAnteriorDentro)
+        {
+            lstResultado.Add(CalcularInterseccion(ptoAnterior, ptoActual, objBorde, objVentana));
+        }
+
+        lstResultado.Add(ptoActual);
+    }
+    else if (blnAnteriorDentro)
+    {
+        lstResultado.Add(CalcularInterseccion(ptoAnterior, ptoActual, objBorde, objVentana));
+    }
+
+    ptoAnterior = ptoActual;
+    blnAnteriorDentro = blnActualDentro;
+}
+\end{lstlisting}
+
+\subsubsection{Aplicación dentro de AudioVision}
+Recorta las barras poligonales del espectro FFT en \texttt{RenderizadorEspectro2D} y las figuras poligonales animadas (hexágono y diamante reactivos al audio) en \texttt{VisualizadorGraficos2D.DibujarEfectosGeometricosRecortados}, evitando que sobresalgan de sus subventanas asignadas.
+
+\subsubsection{Pruebas y resultados reales}
+En \texttt{PruebasSutherlandHodgman} se verificó la preservación de un triángulo interior (3 vértices), el descarte total de un polígono exterior (0 vértices), el recorte de un rectángulo parcialmente visible (4 vértices contenidos en la ventana), un triángulo sobresaliente convertido en trapecio de 4 vértices y un polígono mayor que toda la ventana recortado a sus 4 esquinas.
+
+% ==============================================================================
+\subsection{Diseño de los parlantes virtuales}\label{joseph:sec:parlantes}
+
+La clase \texttt{ParlanteVirtual2D} modela los altavoces izquierdo y derecho ubicados en los laterales del lienzo, dibujados y rellenados en orden estrictamente concéntrico de afuera hacia adentro para preservar contornos cerrados sin cruces internos:
+
+\begin{enumerate}
+    \item \textbf{Gabinete octagonal biselado}: \texttt{Poligono2D} de 8 vértices trazado con \texttt{ConstructorPoligonos2D} (Bresenham) y rellenado con \texttt{AlgoritmoFloodFill.RellenarFiguraCerrada}.
+    \item \textbf{Membrana elíptica superior}: dos elipses concéntricas (suspensión y cono) trazadas con \texttt{AlgoritmoElipsePuntoMedio} y rellenadas con \texttt{FloodFill}.
+    \item \textbf{Membrana circular inferior (woofer)}: tres círculos concéntricos (anillo exterior, cono principal y domo central) trazados con \texttt{AlgoritmoCirculoPuntoMedio} y rellenados sucesivamente con \texttt{FloodFill}.
+    \item \textbf{Detalles acústicos posteriores}: cuatro tornillos circulares en las esquinas y una línea divisoria horizontal mediante \texttt{AlgoritmoBresenham}.
+\end{enumerate}
+
+La sincronización con las frecuencias recibidas en \texttt{DatosAudio} se diferencia mediante la enumeración \texttt{RolFrecuenciaParlante}: el parlante izquierdo (\texttt{GravesIzquierdo}) responde a \texttt{FltEnergiaGraves} expandiendo su cono circular y ensanchando su elipse, mientras que el derecho (\texttt{MediosAgudosDerecho}) responde a \texttt{FltEnergiaMedios} en el cono circular y a \texttt{FltEnergiaAgudos} en la deformación vertical de la elipse superior.
+
+\begin{lstlisting}[language={[Sharp]C}, caption={Sincronización diferenciada por banda en ParlanteVirtual2D.Actualizar.}, label={joseph:lst:parlantes}]
+if (_objRolFrecuencia == RolFrecuenciaParlante.GravesIzquierdo)
+{
+    float fltGraves = Math.Clamp(objDatosAudio.FltEnergiaGraves, 0f, 1.5f);
+    _fltEnergiaSuavizada += (fltGraves - _fltEnergiaSuavizada) * fltFactorSuavizado;
+    FltIntensidadActual = _fltEnergiaSuavizada;
+
+    float fltEscalaCono = 1.0f + (_fltEnergiaSuavizada * 0.34f);
+    float fltEscalaElipseX = 1.0f + (_fltEnergiaSuavizada * 0.28f);
+    float fltEscalaElipseY = 1.0f - (_fltEnergiaSuavizada * 0.14f);
+    AplicarDeformacionMembranas(fltEscalaCono, fltEscalaElipseX, fltEscalaElipseY);
+}
+else
+{
+    float fltMedios = Math.Clamp(objDatosAudio.FltEnergiaMedios, 0f, 1.5f);
+    float fltAgudos = Math.Clamp(objDatosAudio.FltEnergiaAgudos, 0f, 1.5f);
+    float fltCombinado = (fltMedios * 0.5f) + (fltAgudos * 0.5f);
+    _fltEnergiaSuavizada += (fltCombinado - _fltEnergiaSuavizada) * fltFactorSuavizado;
+    FltIntensidadActual = _fltEnergiaSuavizada;
+
+    float fltEscalaCono = 1.0f + (fltMedios * 0.26f);
+    float fltEscalaElipseX = 1.0f - (fltAgudos * 0.12f);
+    float fltEscalaElipseY = 1.0f + (fltAgudos * 0.42f);
+    AplicarDeformacionMembranas(fltEscalaCono, fltEscalaElipseX, fltEscalaElipseY);
+}
+\end{lstlisting}
+
+% ==============================================================================
+\subsection{Representación de la forma de onda}\label{joseph:sec:onda}
+
+\texttt{RenderizadorOndaDda} dibuja la señal temporal en la subventana superior central \texttt{ObjVentanaOnda}. Tras trazar el marco exterior y la línea de referencia de amplitud cero, remuestrea el arreglo \texttt{DatosAudio.ArrMuestrasOnda} proporcionalmente al ancho interior y calcula la coordenada vertical como $y = y_{\text{centro}} - (\text{muestra} \cdot A_{\max})$. Cada par de puntos consecutivos se recorta primero contra la ventana interior mediante \texttt{RecortadorCohenSutherland.RecortarSegmento} y luego se rasteriza con \texttt{AlgoritmoDda.DibujarLinea}. En el fondo de esa misma subventana, \texttt{VisualizadorGraficos2D.DibujarEfectosGeometricosRecortados} superpone polígonos animados (hexágono y diamante) recortados con Sutherland-Hodgman y rayos radiales recortados con Cohen-Sutherland.
+
+\begin{lstlisting}[language={[Sharp]C}, caption={Recorte Cohen-Sutherland y trazado DDA en RenderizadorOndaDda.}, label={joseph:lst:onda}]
+float fltSegX0 = fltXAnterior;
+float fltSegY0 = fltYAnterior;
+float fltSegX1 = fltXActual;
+float fltSegY1 = fltYActual;
+
+if (objRecortadorLineas.RecortarSegmento(objVentanaInterna, ref fltSegX0, ref fltSegY0, ref fltSegX1, ref fltSegY1))
+{
+    objDda.DibujarLinea(objLienzo, fltSegX0, fltSegY0, fltSegX1, fltSegY1, clrColorOnda);
+}
+\end{lstlisting}
+
+% ==============================================================================
+\subsection{Representación del espectro de frecuencias}\label{joseph:sec:espectro}
+
+\texttt{RenderizadorEspectro2D} agrupa las magnitudes del arreglo \texttt{DatosAudio.ArrEspectroFrecuencia} en 18 bandas (\texttt{IntCantidadBarras = 18}) aplicando suavizado temporal y retención de picos (\texttt{\_arrBarrasSuavizadas} y \texttt{\_arrPicos}). Para cada barra se genera un rectángulo mediante \texttt{ConstructorPoligonos2D.CrearRectangulo}, se recorta con \texttt{RecortadorSutherlandHodgman.RecortarPoligono} contra la ventana interior, se rasteriza su contorno con Bresenham y se rellena con \texttt{AlgoritmoFloodFill.RellenarFiguraCerrada} usando el centroide calculado del polígono recortado. Los indicadores de pico superiores se recortan con Cohen-Sutherland y se trazan con Bresenham.
+
+\begin{lstlisting}[language={[Sharp]C}, caption={Recorte, rasterización y relleno de barras en RenderizadorEspectro2D.}, label={joseph:lst:espectro}]
+Poligono2D objBarra = ConstructorPoligonos2D.CrearRectangulo(
+    intBarraX,
+    intBarraY,
+    intAnchoBarra,
+    intAltoBarra,
+    clrColorPrimario,
+    clrBarra);
+
+Poligono2D objBarraRecortada = objRecortadorPoligonos.RecortarPoligono(objBarra, objVentanaInterna);
+if (objBarraRecortada.LstVertices.Count >= 3)
+{
+    objPoligonos.DibujarPoligono(objLienzo, objBarraRecortada);
+
+    int intAltoRecortado = CalcularAltoEnvolvente(objBarraRecortada.LstVertices);
+    if (intAnchoBarra >= 3 && intAltoRecortado >= 3)
+    {
+        Punto2D ptoCentroide = objBarraRecortada.CalcularCentroide();
+        objRelleno.RellenarFiguraCerrada(
+            objLienzo,
+            ptoCentroide.IntXRedondeado,
+            ptoCentroide.IntYRedondeado,
+            clrBarra,
+            clrColorPrimario);
+    }
+}
+\end{lstlisting}
+
+% ==============================================================================
+\subsection{Pruebas de los algoritmos}\label{joseph:sec:pruebas}
+
+Para validar cada módulo de forma independiente sin depender de la integración de NAudio o FFT, se implementaron utilidades de aserción (\texttt{AsercionesGraficos2D}), un generador de audio simulado (\texttt{SimuladorDatosAudio2D} con escenarios de silencio, pulso de graves, pulso de medios/agudos, cuadro musical completo y datos sobrecargados extremos de $\pm 3.5$ y $4.0$) y el orquestador \texttt{EjecutorPruebasGraficos2D}.
+
+\begin{table}[htbp]
+\centering
+\caption{Resumen de las clases de prueba del módulo 2D.}
+\label{joseph:tab:pruebas}
+\begin{tabular}{|l|p{9.2cm}|}
+\hline
+\textbf{Clase de prueba} & \textbf{Escenarios verificados} \\
+\hline
+\texttt{PruebasDda} & Segmentos horizontales, verticales, pendientes suaves/pronunciadas/inversas, punto degenerado, límites de lienzo y polilínea. \\
+\hline
+\texttt{PruebasBresenham} & Horizontales, verticales, diagonales $45^\circ$, los 8 octantes, pendientes negativas y aristas de malla 3D. \\
+\hline
+\texttt{PruebasCirculosElipses} & Radios variables ($0, 1, 8, 15, 40$), elipses variadas y degeneradas, simetría 8/4 puntos y continuidad 8-conexa. \\
+\hline
+\texttt{PruebasFloodFill} & Relleno de rectángulo, círculo, elipse y hexágono sin fugas, límites del lienzo, semilla inválida e idempotencia. \\
+\hline
+\texttt{PruebasCohenSutherland} & Códigos de región, línea interior, rechazo trivial y diagonal exterior, y cruces parciales. \\
+\hline
+\texttt{PruebasSutherlandHodgman} & Polígono interior, exterior, rectángulo parcial, triángulo sobresaliente y polígono mayor que la ventana. \\
+\hline
+\texttt{PruebasVisualizacion2D} & Reacción de parlantes a graves/medios/agudos, cero píxeles fuera de \texttt{VentanaRecorte2D} con datos extremos, ciclo \texttt{IVisualizador2D} y métodos para Esteban. \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Resultados observados:} La solución completa (\texttt{AudioVision.sln}) compiló satisfactoriamente tras cada etapa y después de la integración en \texttt{develop} mediante \texttt{dotnet build AudioVision.sln --no-restore}, obteniendo \textbf{0 advertencias} y \textbf{0 errores}. En el entorno de consola de Windows donde se realizó la verificación, la ejecución directa de binarios locales no firmados fue bloqueada por la directiva de Control de Aplicaciones de Windows (\texttt{HRESULT 0x800711C7}), por lo que la clase \texttt{EjecutorPruebasGraficos2D.EjecutarTodas()} quedó compilada para su ejecución directa dentro de Visual Studio.
+
+% ==============================================================================
+\subsection{Contribución individual mediante GitHub}\label{joseph:sec:github}
+
+El desarrollo se realizó exclusivamente en la rama \texttt{feature/joseph-graficos2d} bajo la identidad \texttt{Joseph Adriano Gallardo Yupa <jagallardo9@espe.edu.ec>}, integrándose posteriormente en \texttt{origin/develop} mediante el commit de fusión \texttt{8fad0be} (\texttt{--no-ff}) con un total de \textbf{30 archivos creados} y \textbf{3435 inserciones}, sin modificar la rama \texttt{main} ni los módulos de los demás integrantes.
+
+\begin{table}[htbp]
+\centering
+\caption{Historial de commits de Joseph en \texttt{feature/joseph-graficos2d} e integración en \texttt{develop}.}
+\label{joseph:tab:commits}
+\scriptsize
+\begin{tabular}{|l|l|p{7.8cm}|}
+\hline
+\textbf{Hash} & \textbf{Fecha (-0500)} & \textbf{Mensaje de commit} \\
+\hline
+\texttt{f713b18} & 2026-12-08 15:24 & \texttt{feat(graficos2d): crear entidades geometricas bidimensionales} \\
+\texttt{abda4b9} & 2026-12-08 17:47 & \texttt{feat(graficos2d): implementar manipulacion de pixeles} \\
+\texttt{553c38a} & 2026-12-08 20:15 & \texttt{feat(graficos2d): implementar algoritmo DDA} \\
+\texttt{481e6cd} & 2026-12-08 22:38 & \texttt{test(graficos2d): validar algoritmo DDA} \\
+\texttt{c8f94da} & 2026-12-09 15:42 & \texttt{feat(graficos2d): implementar algoritmo Bresenham} \\
+\texttt{b8fc9f3} & 2026-12-09 18:19 & \texttt{test(graficos2d): validar algoritmo Bresenham} \\
+\texttt{b03bcb7} & 2026-12-09 21:06 & \texttt{feat(graficos2d): implementar punto medio para circulos} \\
+\texttt{f9082d7} & 2026-12-09 23:29 & \texttt{feat(graficos2d): implementar punto medio para elipses} \\
+\texttt{ae007b8} & 2026-12-10 16:11 & \texttt{test(graficos2d): validar rasterizacion de circulos y elipses} \\
+\texttt{d87c069} & 2026-12-10 18:53 & \texttt{feat(graficos2d): implementar construccion de poligonos} \\
+\texttt{bbcd03d} & 2026-12-10 21:27 & \texttt{feat(graficos2d): implementar algoritmo Flood Fill} \\
+\texttt{a360dc6} & 2026-12-10 23:44 & \texttt{test(graficos2d): validar relleno de figuras} \\
+\texttt{9c95d37} & 2026-12-11 15:18 & \texttt{feat(recorte): implementar algoritmo Cohen Sutherland} \\
+\texttt{9da5051} & 2026-12-11 17:52 & \texttt{test(recorte): validar recorte de lineas} \\
+\texttt{b4cc8fb} & 2026-12-11 20:36 & \texttt{feat(recorte): implementar algoritmo Sutherland Hodgman} \\
+\texttt{d855a8c} & 2026-12-11 22:57 & \texttt{test(recorte): validar recorte de poligonos} \\
+\texttt{35bf6d0} & 2026-12-12 15:33 & \texttt{feat(visualizacion2d): construir parlantes virtuales} \\
+\texttt{f992138} & 2026-12-12 18:08 & \texttt{feat(visualizacion2d): sincronizar parlantes con frecuencias} \\
+\texttt{e34e9a3} & 2026-12-12 20:49 & \texttt{feat(visualizacion2d): implementar forma de onda mediante DDA} \\
+\texttt{8c7c346} & 2026-12-12 23:16 & \texttt{feat(visualizacion2d): implementar espectro de frecuencias} \\
+\texttt{14530a2} & 2026-12-13 16:25 & \texttt{feat(visualizacion2d): aplicar recorte a efectos geometricos} \\
+\texttt{1d74786} & 2026-12-13 19:41 & \texttt{test(visualizacion2d): verificar sincronizacion y limites graficos} \\
+\texttt{94c7c8b} & 2026-12-13 22:12 & \texttt{docs(graficos2d): documentar algoritmos implementados} \\
+\texttt{8fad0be} & 2026-12-13 22:28 & \texttt{Merge branch 'feature/joseph-graficos2d' into develop} \\
+\hline
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\subsection{Conclusiones parciales}\label{joseph:sec:conclusiones}
+
+\begin{enumerate}
+    \item La encapsulación de la memoria de píxeles en \texttt{LienzoBitmap} mediante \texttt{LockBits} y \texttt{Marshal.Copy} permitió implementar los siete algoritmos gráficos 2D clásicos sin recurrir a primitivas preconstruidas de dibujo, manteniendo una arquitectura MVC limpia y reutilizable.
+    \item La implementación iterativa de \texttt{AlgoritmoFloodFill} con pila explícita y marcado previo al apilamiento eliminó el riesgo de desbordamiento de pila y permitió rellenar de forma segura el gabinete y las membranas concéntricas de \texttt{ParlanteVirtual2D}, así como las barras dinámicas de \texttt{RenderizadorEspectro2D}.
+    \item La combinación de \texttt{RecortadorCohenSutherland} (para la forma de onda, rayos e indicadores de pico) y \texttt{RecortadorSutherlandHodgman} (para barras FFT y polígonos animados) garantiza que ningún elemento gráfico exceda los límites de su ventana asignada aun frente a amplitudes extremas de entrada.
+    \item El desacoplamiento a través de \texttt{IVisualizador2D}, \texttt{DatosAudio} y los métodos públicos de apoyo en \texttt{VisualizadorGraficos2D} facilita la integración directa con el módulo de audio de Andrés y el trazado de curvas y aristas proyectadas del módulo 3D de Esteban.
+\end{enumerate}
