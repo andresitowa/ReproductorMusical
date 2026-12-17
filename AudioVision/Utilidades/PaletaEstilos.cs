@@ -28,72 +28,106 @@ namespace AudioVision.Utilidades
     /// </summary>
     public static class PaletaEstilos
     {
-        public static readonly TemaVisual TemaRetroCromo = new TemaVisual
+        public static readonly TemaVisual TemaEditorialClaro = new TemaVisual
         {
-            StrNombre = "Retro Cromo",
-            ClrFondoPrincipal = Color.FromArgb(10, 14, 26),
-            ClrFondoPanel = Color.FromArgb(16, 24, 42),
-            ClrFondoLienzo = Color.FromArgb(8, 12, 22),
-            ClrFondoControl = Color.FromArgb(28, 44, 74),
-            ClrTextoPrincipal = Color.FromArgb(242, 247, 255),
-            ClrTextoSecundario = Color.FromArgb(176, 196, 226),
-            ClrPrimario = Color.FromArgb(40, 150, 255),
-            ClrSecundario = Color.FromArgb(255, 80, 170),
-            ClrAcento = Color.FromArgb(170, 110, 255),
-            ClrBorde = Color.FromArgb(64, 96, 148),
-            ClrError = Color.FromArgb(255, 116, 128),
-            ClrExito = Color.FromArgb(96, 240, 180)
+            StrNombre = "Editorial Claro",
+            ClrFondoPrincipal = Color.FromArgb(242, 242, 240),
+            ClrFondoPanel = Color.FromArgb(255, 255, 255),
+            ClrFondoLienzo = Color.FromArgb(243, 244, 246),
+            ClrFondoControl = Color.FromArgb(234, 236, 239),
+            ClrTextoPrincipal = Color.FromArgb(20, 22, 26),
+            ClrTextoSecundario = Color.FromArgb(89, 96, 107),
+            ClrPrimario = Color.FromArgb(24, 26, 31),
+            ClrSecundario = Color.FromArgb(94, 101, 114),
+            ClrAcento = Color.FromArgb(59, 65, 77),
+            ClrBorde = Color.FromArgb(220, 223, 228),
+            ClrError = Color.FromArgb(185, 28, 28),
+            ClrExito = Color.FromArgb(21, 128, 61)
+        };
+
+        public static readonly TemaVisual TemaCyberCian = new TemaVisual
+        {
+            StrNombre = "Midnight Mint",
+            ClrFondoPrincipal = Color.FromArgb(11, 15, 32),
+            ClrFondoPanel = Color.FromArgb(21, 30, 48),
+            ClrFondoLienzo = Color.FromArgb(8, 11, 24),
+            ClrFondoControl = Color.FromArgb(31, 43, 68),
+            ClrTextoPrincipal = Color.FromArgb(244, 247, 252),
+            ClrTextoSecundario = Color.FromArgb(156, 174, 202),
+            ClrPrimario = Color.FromArgb(94, 234, 212),
+            ClrSecundario = Color.FromArgb(244, 114, 182),
+            ClrAcento = Color.FromArgb(167, 139, 250),
+            ClrBorde = Color.FromArgb(42, 56, 84),
+            ClrError = Color.FromArgb(255, 122, 134),
+            ClrExito = Color.FromArgb(94, 234, 212)
         };
 
         public static readonly TemaVisual TemaNeonCian = new TemaVisual
         {
-            StrNombre = "Neón Cian",
-            ClrFondoPrincipal = Color.FromArgb(14, 16, 24),
-            ClrFondoPanel = Color.FromArgb(22, 24, 34),
-            ClrFondoLienzo = Color.FromArgb(16, 18, 26),
-            ClrFondoControl = Color.FromArgb(34, 40, 56),
-            ClrTextoPrincipal = Color.FromArgb(242, 246, 255),
-            ClrTextoSecundario = Color.FromArgb(186, 198, 218),
-            ClrPrimario = Color.FromArgb(56, 224, 255),
-            ClrSecundario = Color.FromArgb(255, 118, 168),
-            ClrAcento = Color.FromArgb(162, 132, 255),
-            ClrBorde = Color.FromArgb(72, 86, 114),
-            ClrError = Color.FromArgb(255, 128, 128),
-            ClrExito = Color.FromArgb(105, 240, 174)
+            StrNombre = "Neón Violeta",
+            ClrFondoPrincipal = Color.FromArgb(11, 11, 19),
+            ClrFondoPanel = Color.FromArgb(17, 18, 30),
+            ClrFondoLienzo = Color.FromArgb(7, 8, 15),
+            ClrFondoControl = Color.FromArgb(28, 30, 48),
+            ClrTextoPrincipal = Color.FromArgb(244, 245, 252),
+            ClrTextoSecundario = Color.FromArgb(168, 176, 204),
+            ClrPrimario = Color.FromArgb(167, 139, 250),
+            ClrSecundario = Color.FromArgb(56, 224, 255),
+            ClrAcento = Color.FromArgb(244, 114, 182),
+            ClrBorde = Color.FromArgb(46, 50, 78),
+            ClrError = Color.FromArgb(255, 128, 136),
+            ClrExito = Color.FromArgb(94, 234, 178)
         };
 
         public static readonly TemaVisual TemaAmbarEstudio = new TemaVisual
         {
-            StrNombre = "Ámbar Estudio",
-            ClrFondoPrincipal = Color.FromArgb(18, 16, 14),
-            ClrFondoPanel = Color.FromArgb(28, 25, 22),
-            ClrFondoLienzo = Color.FromArgb(20, 18, 16),
-            ClrFondoControl = Color.FromArgb(48, 42, 36),
+            StrNombre = "Solar Ámbar",
+            ClrFondoPrincipal = Color.FromArgb(14, 13, 12),
+            ClrFondoPanel = Color.FromArgb(21, 19, 17),
+            ClrFondoLienzo = Color.FromArgb(10, 9, 8),
+            ClrFondoControl = Color.FromArgb(35, 32, 28),
             ClrTextoPrincipal = Color.FromArgb(248, 244, 238),
-            ClrTextoSecundario = Color.FromArgb(208, 196, 182),
-            ClrPrimario = Color.FromArgb(255, 196, 77),
-            ClrSecundario = Color.FromArgb(255, 134, 94),
-            ClrAcento = Color.FromArgb(148, 214, 255),
-            ClrBorde = Color.FromArgb(98, 86, 72),
-            ClrError = Color.FromArgb(255, 138, 128),
-            ClrExito = Color.FromArgb(144, 238, 144)
+            ClrTextoSecundario = Color.FromArgb(192, 182, 168),
+            ClrPrimario = Color.FromArgb(244, 196, 86),
+            ClrSecundario = Color.FromArgb(242, 132, 98),
+            ClrAcento = Color.FromArgb(128, 208, 255),
+            ClrBorde = Color.FromArgb(56, 50, 44),
+            ClrError = Color.FromArgb(255, 134, 126),
+            ClrExito = Color.FromArgb(128, 232, 164)
         };
 
         public static readonly TemaVisual TemaEsmeraldaPulso = new TemaVisual
         {
-            StrNombre = "Esmeralda Pulso",
-            ClrFondoPrincipal = Color.FromArgb(12, 20, 18),
-            ClrFondoPanel = Color.FromArgb(18, 30, 27),
-            ClrFondoLienzo = Color.FromArgb(14, 22, 20),
-            ClrFondoControl = Color.FromArgb(28, 48, 42),
+            StrNombre = "Esmeralda Matrix",
+            ClrFondoPrincipal = Color.FromArgb(9, 16, 14),
+            ClrFondoPanel = Color.FromArgb(14, 24, 21),
+            ClrFondoLienzo = Color.FromArgb(6, 12, 10),
+            ClrFondoControl = Color.FromArgb(24, 40, 35),
             ClrTextoPrincipal = Color.FromArgb(240, 252, 248),
-            ClrTextoSecundario = Color.FromArgb(182, 214, 204),
-            ClrPrimario = Color.FromArgb(72, 242, 176),
-            ClrSecundario = Color.FromArgb(118, 208, 255),
-            ClrAcento = Color.FromArgb(255, 204, 102),
-            ClrBorde = Color.FromArgb(60, 96, 86),
-            ClrError = Color.FromArgb(255, 138, 138),
-            ClrExito = Color.FromArgb(120, 245, 180)
+            ClrTextoSecundario = Color.FromArgb(164, 200, 188),
+            ClrPrimario = Color.FromArgb(72, 238, 176),
+            ClrSecundario = Color.FromArgb(104, 206, 255),
+            ClrAcento = Color.FromArgb(248, 200, 102),
+            ClrBorde = Color.FromArgb(38, 64, 56),
+            ClrError = Color.FromArgb(255, 132, 136),
+            ClrExito = Color.FromArgb(108, 242, 178)
+        };
+
+        public static readonly TemaVisual TemaRetroCromo = new TemaVisual
+        {
+            StrNombre = "Cobalto Futurista",
+            ClrFondoPrincipal = Color.FromArgb(9, 13, 24),
+            ClrFondoPanel = Color.FromArgb(15, 21, 36),
+            ClrFondoLienzo = Color.FromArgb(7, 10, 19),
+            ClrFondoControl = Color.FromArgb(24, 34, 56),
+            ClrTextoPrincipal = Color.FromArgb(242, 247, 255),
+            ClrTextoSecundario = Color.FromArgb(168, 186, 216),
+            ClrPrimario = Color.FromArgb(64, 168, 255),
+            ClrSecundario = Color.FromArgb(248, 96, 172),
+            ClrAcento = Color.FromArgb(167, 130, 255),
+            ClrBorde = Color.FromArgb(40, 56, 84),
+            ClrError = Color.FromArgb(255, 122, 134),
+            ClrExito = Color.FromArgb(86, 232, 176)
         };
 
         public static readonly TemaVisual TemaAltoContraste = new TemaVisual
@@ -117,10 +151,12 @@ namespace AudioVision.Utilidades
         {
             return new[]
             {
-                TemaRetroCromo,
+                TemaEditorialClaro,
+                TemaCyberCian,
                 TemaNeonCian,
                 TemaAmbarEstudio,
                 TemaEsmeraldaPulso,
+                TemaRetroCromo,
                 TemaAltoContraste
             };
         }

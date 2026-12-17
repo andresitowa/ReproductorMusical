@@ -26,7 +26,13 @@
 
 ## ✨ Acerca del Proyecto
 
-**AudioVision** es un proyecto universitario grupal desarrollado en **C#** y **Windows Forms** sobre **.NET 10 LTS**. Integra reproducción musical, procesamiento y análisis espectral de audio en tiempo real con **NAudio**, y renderizado reactivo mediante algoritmos gráficos **2D** y **3D** construidos desde cero bajo **Programación Orientada a Objetos (POO)** y arquitectura **Modelo-Vista-Controlador (MVC)**.
+**AudioVision** es un proyecto universitario grupal desarrollado en **C#** y **Windows Forms** sobre **.NET 10 LTS**. Integra reproducción musical, lectura propia de metadatos/carátulas ID3, procesamiento y análisis espectral de audio en tiempo real con **NAudio**, y renderizado reactivo de **3 bandas (Graves, Medios y Agudos)** mediante algoritmos gráficos **2D** y **3D** construidos desde cero bajo **Programación Orientada a Objetos (POO)** y arquitectura **Modelo-Vista-Controlador (MVC)**.
+
+### Características Principales
+- **7 modos visuales sincronizados por bandas (Graves / Medios / Agudos):** Fusión 2D+3D, Espectro FFT logarítmico (35 Hz – 16 kHz, modo clásico o simétrico), Forma de Onda triple con *trigger* de cruce por cero (DDA), Geometría 2D (*Núcleo Orbital* con Punto Medio, Flood Fill y recorte Sutherland-Hodgman), Curvas Bézier, Curvas B-Spline cúbicas y Wireframe 3D con *depth cueing* (Trío 3 Bandas, Cubo, Pirámide, Octaedro y Prisma Hexagonal).
+- **Interfaz Editorial Minimalista + 7 paletas WCAG 2.1:** Diseño tipo Galería + Dock Inferior (`Editorial Claro` por defecto + 6 temas oscuros de alto contraste), modo inmersivo (`F11`), retícula técnica opcional y HUD de telemetría matemática (`I`).
+- **Estudio Visual en tiempo real y Presets:** 4 perfiles de 1 clic (*Editorial*, *Bass Club*, *Técnico*, *Noche Neón*), deslizadores con píldoras de porcentaje en vivo y persistencia automática de preferencias en JSON.
+- **Experiencia de reproductor completo:** Lector propio en C# de etiquetas ID3v2/ID3v1/RIFF con **carátula embebida** en funda + disco de vinilo giratorio, `Mi lista` con buscador cápsula estilo Spotify, filtro de favoritas (`♥`), reproducción aleatoria (`S`), repetición (`L`), arrastre de archivos o carpetas completas y exportación de capturas PNG (`Ctrl+E`).
 
 > [!IMPORTANT]
 > **Reglas tecnológicas del proyecto:** Desarrollo 100% nativo en **C# + Windows Forms + NAudio** con **notación húngara en español**. No se utilizan WPF, Unity, Blazor, aplicaciones web ni motores gráficos externos.
@@ -93,7 +99,10 @@ cd ReproductorMusical
 dotnet restore AudioVision.sln
 dotnet build AudioVision.sln
 
-# 3. Ejecutar la aplicación WinForms
+# 3. Ejecutar pruebas automatizadas (17 pruebas xUnit)
+dotnet test AudioVision.sln
+
+# 4. Ejecutar la aplicación WinForms
 dotnet run --project AudioVision/AudioVision.csproj
 ```
 
@@ -114,13 +123,29 @@ ReproductorMusical/
 ├── 📄 GUIA_COLABORADORES.md               # Manual paso a paso de Git para el equipo
 ├── 📄 .gitignore                          # Exclusiones de VS, .NET y archivos de audio
 ├── 📁 Informe/
-│   └── 📄 INFORME_AUDIOVISION.md          # Estructura inicial del informe técnico
+│   └── 📄 INFORME_AUDIOVISION.md          # Estructura del informe técnico
+├── 📁 AudioVision.Pruebas/                # Suite automatizada xUnit (17 pruebas: Audio, WCAG, DPI, UX, ID3)
+│   ├── PruebasAccesibilidadYAdaptabilidad.cs
+│   ├── PruebasProcesamientoAudio.cs
+│   └── PruebasUsabilidadInterfaz.cs
 └── 📁 AudioVision/
     ├── ⚙️ AudioVision.csproj              # WinForms (net10.0-windows) + NAudio 3.3.0
     ├── ▶️ Program.cs                      # Punto de entrada (inicia FrmPrincipal)
-    ├── 📁 Modelo/                         # DTOs y modelos compartidos
+    ├── 📁 Graficos2D/                     # Algoritmos 2D propios sobre LienzoBitmap (Joseph)
+    │   ├── Entidades/                     # Punto2D, Linea2D, Circulo2D, Elipse2D, Poligono2D, VentanaRecorte2D
+    │   ├── Rasterizacion/                 # LienzoBitmap, DDA, Bresenham, Punto Medio Círculo/Elipse, Polígonos
+    │   ├── Recorte/                       # Cohen-Sutherland y Sutherland-Hodgman
+    │   ├── Relleno/                       # Flood Fill iterativo
+    │   ├── Visualizacion/                 # RenderizadorOndaDda, RenderizadorEspectro2D, VisualizadorGraficos2D
+    │   └── DOCUMENTACION_GRAFICOS2D.md
+    ├── 📁 Modelo/                         # DTOs, Audio, Curvas y Gráficos 3D
+    │   ├── Audio/                         # ReproductorAudio, ProcesadorAudio, ProveedorMuestrasCaptura, LectorMetadatosId3
+    │   ├── Curvas/                        # CurvaBezier y CurvaBSpline
+    │   ├── Entidades/                     # Punto2D, PuntoControl, Arista
+    │   ├── Graficos3D/                    # Modelo3D, Transformacion2D/3D, Proyeccion3D, Visualizador3D
     │   ├── DatosAudio.cs
     │   ├── EstadoReproduccion.cs
+    │   ├── ModoVisualizacion.cs
     │   ├── ParametrosRenderizado.cs
     │   ├── PistaAudio.cs
     │   └── Vector3D.cs
@@ -130,20 +155,24 @@ ReproductorMusical/
     │   ├── IVisualizador2D.cs
     │   ├── IVisualizador3D.cs
     │   └── IVistaPrincipal.cs
-    ├── 📁 Controlador/                    # Coordinación MVC
+    ├── 📁 Controlador/                    # Coordinación MVC y fusión 2D+3D
     │   └── ControladorPrincipal.cs
-    ├── 📁 Vista/                          # Formularios y controles retro Windows Forms
+    ├── 📁 Vista/                          # Interfaz Editorial Minimalista y controles propios WinForms
     │   ├── FrmPrincipal.cs
     │   ├── FrmPrincipal.Designer.cs
     │   ├── BotonRetro.cs
     │   ├── DeslizadorRetro.cs
-    │   ├── RenderizadorBandasRetro.cs
+    │   ├── InterruptorMinimalista.cs
+    │   ├── BuscadorCapsula.cs
+    │   ├── IndicadorBandasCompacto.cs
+    │   ├── RenderizadorVinilo.cs
     │   ├── ConversorNotaMusical.cs
     │   └── DOCUMENTACION_UX.md
-    ├── 📁 Utilidades/                     # Constantes y paletas WCAG (incl. Retro Cromo)
+    ├── 📁 Utilidades/                     # Constantes, paletas WCAG y persistencia JSON
     │   ├── ConstantesAudioVision.cs
+    │   ├── GestorPreferencias.cs
     │   └── PaletaEstilos.cs
-    └── 📁 Pruebas/                        # Escenarios y pruebas por módulo
+    └── 📁 Pruebas/                        # Pruebas unitarias internas por algoritmo 2D/3D
         └── README.md
 ```
 

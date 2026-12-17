@@ -91,6 +91,50 @@ namespace AudioVision.Graficos2D.Rasterizacion
             _blnSincronizado = false;
         }
 
+        /// <summary>
+        /// Atenúa progresivamente los píxeles del lienzo hacia el color de fondo para lograr estelas luminosas fluidas.
+        /// </summary>
+        public void AtenuarHaciaFondo(Color clrColorFondo, float fltFactor)
+        {
+            float fltMezcla = Math.Clamp(fltFactor, 0.05f, 1.0f);
+            if (fltMezcla >= 0.99f)
+            {
+                Limpiar(clrColorFondo);
+                return;
+            }
+
+            int intFondoR = clrColorFondo.R;
+            int intFondoG = clrColorFondo.G;
+            int intFondoB = clrColorFondo.B;
+            int intFondoArgb = clrColorFondo.ToArgb();
+            int intMezcla256 = (int)MathF.Round(fltMezcla * 256f);
+            int intInverso256 = 256 - intMezcla256;
+
+            for (int intIndice = 0; intIndice < _arrPixeles.Length; intIndice++)
+            {
+                int intActual = _arrPixeles[intIndice];
+                if (intActual == intFondoArgb)
+                {
+                    continue;
+                }
+
+                int intR = (((intActual >> 16) & 0xFF) * intInverso256 + (intFondoR * intMezcla256)) >> 8;
+                int intG = (((intActual >> 8) & 0xFF) * intInverso256 + (intFondoG * intMezcla256)) >> 8;
+                int intB = ((intActual & 0xFF) * intInverso256 + (intFondoB * intMezcla256)) >> 8;
+
+                if (Math.Abs(intR - intFondoR) <= 2 && Math.Abs(intG - intFondoG) <= 2 && Math.Abs(intB - intFondoB) <= 2)
+                {
+                    _arrPixeles[intIndice] = intFondoArgb;
+                }
+                else
+                {
+                    _arrPixeles[intIndice] = (255 << 24) | (intR << 16) | (intG << 8) | intB;
+                }
+            }
+
+            _blnSincronizado = false;
+        }
+
         public Bitmap ObtenerBitmapActualizado()
         {
             if (!_blnSincronizado)

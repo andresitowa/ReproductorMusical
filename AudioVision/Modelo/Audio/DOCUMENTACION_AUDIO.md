@@ -15,6 +15,8 @@
 | `ReproductorAudio` | `AudioVision/Modelo/Audio/ReproductorAudio.cs` | Decodificación MP3/WAV con `AudioFileReader` y salida `WaveOut`, gestión de estados, volumen, silencio, progreso y liberación segura (`IDisposable`). |
 | `ProveedorMuestrasCaptura` | `AudioVision/Modelo/Audio/ProveedorMuestrasCaptura.cs` | Implementa `ISampleProvider` para interceptar muestras en tiempo real, mezclar canales a mono y almacenarlas en un búfer circular seguro entre hilos. |
 | `ProcesadorAudio` | `AudioVision/Modelo/Audio/ProcesadorAudio.cs` | Calcula amplitud pico, RMS digital normalizado, ventana Hann, FFT y energía por bandas de frecuencia. |
+| `LectorMetadatosId3` | `AudioVision/Modelo/Audio/LectorMetadatosId3.cs` | Lector propio en C# puro para etiquetas ID3v2 (v2.2/v2.3/v2.4), respaldo ID3v1 y bloques RIFF `INFO` (WAV), incluyendo extracción de carátula embebida JPEG/PNG (`APIC`/`PIC`). |
+| `PistaAudio` | `AudioVision/Modelo/PistaAudio.cs` | Modelo de metadatos de la pista activa (ruta, título, artista, álbum, duración y bytes de carátula embebida). |
 | `DatosAudio` | `AudioVision/Modelo/DatosAudio.cs` | Snapshot compartido consumido por los módulos 2D (Joseph) y 3D (Esteban). |
 
 ---

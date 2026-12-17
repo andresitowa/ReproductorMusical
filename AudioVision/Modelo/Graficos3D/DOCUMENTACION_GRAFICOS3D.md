@@ -8,7 +8,7 @@
 - `CurvaBezier` (`AudioVision/Modelo/Curvas`): calcula puntos de una curva a partir de sus puntos de control y bases de Bernstein.
 - `CurvaBSpline` (`AudioVision/Modelo/Curvas`): calcula una B-Spline usando un vector de nodos y funciones base recursivas.
 - `Transformacion2D` (`AudioVision/Modelo/Graficos3D`): traslada, rota y escala puntos o figuras bidimensionales.
-- `Modelo3D` (`AudioVision/Modelo/Graficos3D`): mantiene vértices y aristas y crea cubos y pirámides.
+- `Modelo3D` (`AudioVision/Modelo/Graficos3D`): mantiene vértices y aristas y construye modelos de cubo, pirámide, octaedro y prisma hexagonal.
 - `Transformacion3D` (`AudioVision/Modelo/Graficos3D`): traslada, rota en X/Y/Z y escala vértices o modelos.
 - `Proyeccion3D` (`AudioVision/Modelo/Graficos3D`): determina visibilidad y proyecta vértices 3D en el plano 2D.
 - `Visualizador3D` (`AudioVision/Modelo/Graficos3D`): anima y representa curvas y modelos wireframe en el lienzo.
@@ -44,16 +44,15 @@
 - `x' = x · d / (z + d) + centroX`; `y' = y · d / (z + d) + centroY`.
 - Un vértice es visible solo si `z + d > 0.0001`; así se evita dividir cerca del plano de la cámara.
 
-## Visualización y audio
+## Visualización reactiva de 3 bandas y profundidad (*Depth Cueing*)
 
-- **Modo `CurvasBezier`:** genera una curva Bézier de 5 puntos de control; dibuja el polígono de control, la curva, un triángulo y un pentágono.
-- **Modo `BSpline`:** genera una B-Spline de grado 3 con 8 puntos de control; dibuja el polígono de control, la curva, un triángulo y un pentágono.
-- En ambos modos, el RMS y la amplitud pico controlan la intensidad del movimiento vertical; las energías de graves, medios y agudos modulan los puntos de control. El tiempo anima la onda.
-- Los polígonos se escalan con amplitud pico/RMS, rotan con la frecuencia dominante (limitada a 2000 Hz) y se desplazan: graves modulan el desplazamiento horizontal y agudos el vertical.
-- **Modo `Wireframe3D`:** genera un cubo y una pirámide. Graves escalan el cubo; medios escalan la pirámide y agudos su altura y oscilación en Z. RMS acerca ambos modelos y amplitud pico los desplaza verticalmente.
-- La rotación del cubo depende del ángulo animado por RMS y graves; la pirámide gira en Y en sentido opuesto y oscila en Z con los agudos.
-- El movimiento reducido usa un factor `0.5` en lugar de `1` para reducir la amplitud de las animaciones.
-- Las curvas y figuras se rasterizan como polilíneas con `AlgoritmoDda`; las aristas visibles de los modelos se dibujan con `AlgoritmoBresenham`, ambos sobre `LienzoBitmap`.
+- **Envolvente *Attack/Release* y detector de *beat*:** `Visualizador3D.Actualizar(...)` aplica ataque rápido y caída suave independiente para Graves, Medios y Agudos, además de detección de golpe de graves (*onset*).
+- **Modos `CurvasBezier` y `BSpline` (3 cintas reales por banda):** generan 3 curvas simultáneas (Bézier de 6 puntos de control o B-Spline cúbica de 9 puntos de control) cuyos nodos leen directamente los rangos reales del espectro FFT: **Graves** (35–250 Hz, cinta primaria amplia con pulso de *beat*), **Medios** (250–2500 Hz, cinta central melódica) y **Agudos** (2.5–16 kHz, cinta superior ágil). Cuando `BlnMostrarPoligonoControl` está activo, dibuja el polígono guía con `AlgoritmoDda` y los nodos con `AlgoritmoCirculoPuntoMedio`.
+- **Modo `Wireframe3D`:**
+  - **Trío 3 Bandas (`TipoFigura3D.DobleSolido`):** compone tres sólidos independientes sincronizados por banda: **Cubo** a la izquierda (escala y pulso con **Graves**), **Octaedro** al centro (rotación fluida con **Medios**) y **Pirámide** a la derecha (estiramiento vertical e inclinación en Z con **Agudos**).
+  - **Figura individual (`Cubo`, `Piramide`, `Octaedro`, `PrismaHexagonal`):** renderiza **3 envolventes concéntricas** de la figura elegida (núcleo interior = Graves, capa media contra-rotatoria = Medios, halo exterior = Agudos).
+  - ***Depth Cueing* con Bresenham:** cada arista visible interpola su intensidad hacia el color de fondo según su profundidad promedio $Z$, aportando sensación tridimensional limpia sin perder el trazado 100% entero de `AlgoritmoBresenham` sobre `LienzoBitmap`.
+  - **Fusión 2D + 3D (`RenderizarSuperpuesto`):** renderiza el modelo 3D sobre fondo transparente para integrarse en tiempo real sobre la escena 2D en el modo `Combinado`.
 
 ## Integración en la vista
 

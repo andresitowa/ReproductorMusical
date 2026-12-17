@@ -4,6 +4,7 @@ using AudioVision.Graficos2D.Recorte;
 using AudioVision.Graficos2D.Relleno;
 using AudioVision.Interfaces;
 using AudioVision.Modelo;
+using AudioVision.Utilidades;
 
 namespace AudioVision.Graficos2D.Visualizacion
 {
@@ -32,8 +33,17 @@ namespace AudioVision.Graficos2D.Visualizacion
         private float _fltGravesSuavizado;
         private float _fltMediosSuavizado;
         private float _fltAgudosSuavizado;
+        private float _fltEnergiaGravesMedia;
+        private float _fltPulsoBeat;
+        private float _fltProgresoOndaBeat;
+        private float _fltUltimaSensibilidad = 1.25f;
+        private float _fltUltimoSuavizado = 0.55f;
+        private float _fltEscalaVisual = 1.0f;
+        private float _fltVelocidadAnimacion = 1.0f;
+        private ModoVisualizacion _objUltimoModo = ModoVisualizacion.Combinado;
 
         public string StrNombreModo => "AudioVision 2D - Aros y Algoritmos Propios";
+        public float FltPulsoBeat => _fltPulsoBeat;
         public int IntRadioAnilloGraves { get; private set; }
         public int IntRadioAnilloMedios { get; private set; }
         public int IntRadioAnilloAgudos { get; private set; }
@@ -68,19 +78,37 @@ namespace AudioVision.Graficos2D.Visualizacion
         {
             _objDatosAudioActuales = objDatosAudio ?? new DatosAudio();
             double dblDeltaSegura = dblTiempoDelta > 0.0 ? dblTiempoDelta : (1.0 / 60.0);
-            _dblTiempoAnimacion += dblDeltaSegura;
+            _dblTiempoAnimacion += dblDeltaSegura * _fltVelocidadAnimacion;
 
-            float fltFactorSuavizado = Math.Clamp((float)(dblDeltaSegura * 14.0), 0.15f, 1.0f);
-            float fltGraves = Math.Clamp(_objDatosAudioActuales.FltEnergiaGraves, 0f, 1.5f);
-            float fltMedios = Math.Clamp(_objDatosAudioActuales.FltEnergiaMedios, 0f, 1.5f);
-            float fltAgudos = Math.Clamp(_objDatosAudioActuales.FltEnergiaAgudos, 0f, 1.5f);
+            float fltFactorAtaque = 0.68f;
+            float fltFactorCaida = Math.Clamp((float)(dblDeltaSegura * (14.0 - (_fltUltimoSuavizado * 9.0))), 0.08f, 0.75f);
+            float fltGraves = Math.Clamp(_objDatosAudioActuales.FltEnergiaGraves * _fltUltimaSensibilidad, 0f, 1.5f);
+            float fltMedios = Math.Clamp(_objDatosAudioActuales.FltEnergiaMedios * _fltUltimaSensibilidad, 0f, 1.5f);
+            float fltAgudos = Math.Clamp(_objDatosAudioActuales.FltEnergiaAgudos * _fltUltimaSensibilidad, 0f, 1.5f);
 
-            _fltGravesSuavizado += (fltGraves - _fltGravesSuavizado) * fltFactorSuavizado;
-            _fltMediosSuavizado += (fltMedios - _fltMediosSuavizado) * fltFactorSuavizado;
-            _fltAgudosSuavizado += (fltAgudos - _fltAgudosSuavizado) * fltFactorSuavizado;
+            _fltGravesSuavizado += (fltGraves - _fltGravesSuavizado) * (fltGraves >= _fltGravesSuavizado ? fltFactorAtaque : fltFactorCaida);
+            _fltMediosSuavizado += (fltMedios - _fltMediosSuavizado) * (fltMedios >= _fltMediosSuavizado ? fltFactorAtaque : fltFactorCaida);
+            _fltAgudosSuavizado += (fltAgudos - _fltAgudosSuavizado) * (fltAgudos >= _fltAgudosSuavizado ? fltFactorAtaque : fltFactorCaida);
+
+            _fltEnergiaGravesMedia += (fltGraves - _fltEnergiaGravesMedia) * Math.Clamp((float)(dblDeltaSegura * 3.0), 0.02f, 0.25f);
+            float fltExcesoBeat = Math.Max(0f, fltGraves - (_fltEnergiaGravesMedia * 1.12f));
+            _fltPulsoBeat = Math.Max(_fltPulsoBeat - (float)(dblDeltaSegura * 2.8), Math.Clamp(fltExcesoBeat * 1.9f, 0f, 1f));
+
+            if (_fltPulsoBeat > 0.35f && _fltProgresoOndaBeat <= 0.05f)
+            {
+                _fltProgresoOndaBeat = 0.06f;
+            }
+            else if (_fltProgresoOndaBeat > 0f)
+            {
+                _fltProgresoOndaBeat += (float)(dblDeltaSegura * 1.45);
+                if (_fltProgresoOndaBeat >= 1.0f)
+                {
+                    _fltProgresoOndaBeat = 0f;
+                }
+            }
 
             ActualizarRadiosAnillos(_objVentanaOnda);
-            _objRenderizadorEspectro.Actualizar(_objDatosAudioActuales, dblDeltaSegura);
+            _objRenderizadorEspectro.Actualizar(_objDatosAudioActuales, dblDeltaSegura, _fltUltimaSensibilidad, _fltUltimoSuavizado);
         }
 
         public void Dibujar(Graphics grpLienzo, ParametrosRenderizado objParametros)
@@ -88,42 +116,127 @@ namespace AudioVision.Graficos2D.Visualizacion
             ArgumentNullException.ThrowIfNull(grpLienzo);
             ArgumentNullException.ThrowIfNull(objParametros);
 
+            _fltUltimaSensibilidad = Math.Clamp(objParametros.FltSensibilidad, 0.4f, 2.5f);
+            _fltUltimoSuavizado = Math.Clamp(objParametros.FltSuavizado, 0.05f, 0.95f);
+            _fltEscalaVisual = Math.Clamp(objParametros.FltEscalaVisual, 0.55f, 1.65f);
+            _fltVelocidadAnimacion = Math.Clamp(objParametros.FltVelocidadAnimacion, 0.2f, 2.5f);
+            _objRenderizadorEspectro.ConfigurarCantidadBarras(objParametros.IntCantidadBarras);
+
             if (objParametros.IntAncho > 0 && objParametros.IntAlto > 0
                 && (objParametros.IntAncho != _objLienzo.IntAncho || objParametros.IntAlto != _objLienzo.IntAlto))
             {
                 Redimensionar(objParametros.IntAncho, objParametros.IntAlto);
             }
 
-            _objLienzo.Limpiar(objParametros.ClrColorFondo);
+            if (objParametros.BlnEstelaLuminosa
+                && !objParametros.BlnMovimientoReducido
+                && _objUltimoModo == objParametros.ObjModoVisualizacion
+                && objParametros.ObjModoVisualizacion != ModoVisualizacion.Espectro)
+            {
+                _objLienzo.AtenuarHaciaFondo(objParametros.ClrColorFondo, 0.34f);
+            }
+            else
+            {
+                _objLienzo.Limpiar(objParametros.ClrColorFondo);
+            }
 
-            DibujarEfectosGeometricosRecortados(
-                _objLienzo,
-                _objVentanaOnda,
-                _objDatosAudioActuales,
-                objParametros.ClrColorPrimario,
-                objParametros.ClrColorSecundario);
+            _objUltimoModo = objParametros.ObjModoVisualizacion;
 
-            _objRenderizadorOnda.Dibujar(
-                _objLienzo,
-                _objVentanaOnda,
-                _objDatosAudioActuales,
-                _objDda,
-                _objPoligonos,
-                _objRecortadorLineas,
-                objParametros.ClrColorPrimario,
-                Color.FromArgb(72, 92, 120));
+            VentanaRecorte2D objVentanaCompleta = new VentanaRecorte2D(
+                14,
+                14,
+                Math.Max(30, _objLienzo.IntAncho - 15),
+                Math.Max(30, _objLienzo.IntAlto - 15));
+            bool blnLienzoClaro = PaletaEstilos.CalcularLuminanciaRelativa(objParametros.ClrColorFondo) > 0.5;
+            Color clrMarco = blnLienzoClaro
+                ? Color.FromArgb(208, 213, 221)
+                : Color.FromArgb(46, 62, 88);
+            Color clrEco = blnLienzoClaro
+                ? Color.FromArgb(182, 188, 198)
+                : Color.FromArgb(
+                    Math.Max(0, objParametros.ClrColorAcento.R / 2),
+                    Math.Max(0, objParametros.ClrColorAcento.G / 2),
+                    Math.Max(0, objParametros.ClrColorAcento.B / 2));
 
-            _objRenderizadorEspectro.Dibujar(
-                _objLienzo,
-                _objVentanaEspectro,
-                _objPoligonos,
-                _objBresenham,
-                _objRelleno,
-                _objRecortadorLineas,
-                _objRecortadorPoligonos,
-                objParametros.ClrColorPrimario,
-                objParametros.ClrColorSecundario,
-                Color.FromArgb(72, 92, 120));
+            switch (objParametros.ObjModoVisualizacion)
+            {
+                case ModoVisualizacion.Onda:
+                    _objRenderizadorOnda.Dibujar(
+                        _objLienzo,
+                        objVentanaCompleta,
+                        _objDatosAudioActuales,
+                        _objDda,
+                        _objPoligonos,
+                        _objRecortadorLineas,
+                        objParametros.ClrColorPrimario,
+                        clrMarco,
+                        blnDibujarMarco: false,
+                        fltSensibilidad: _fltUltimaSensibilidad,
+                        fltSuavizado: _fltUltimoSuavizado,
+                        clrEco: clrEco,
+                        clrMedios: objParametros.ClrColorAcento,
+                        clrAgudos: objParametros.ClrColorSecundario);
+                    break;
+
+                case ModoVisualizacion.Espectro:
+                    _objRenderizadorEspectro.Dibujar(
+                        _objLienzo,
+                        objVentanaCompleta,
+                        _objPoligonos,
+                        _objBresenham,
+                        _objRelleno,
+                        _objRecortadorLineas,
+                        _objRecortadorPoligonos,
+                        objParametros.ClrColorPrimario,
+                        objParametros.ClrColorSecundario,
+                        clrMarco,
+                        blnDibujarMarco: false,
+                        blnModoEspejo: objParametros.BlnEspectroEspejo,
+                        clrColorAcento: objParametros.ClrColorAcento);
+                    break;
+
+                case ModoVisualizacion.Figuras:
+                    DibujarEfectosGeometricosRecortados(
+                        _objLienzo,
+                        objVentanaCompleta,
+                        _objDatosAudioActuales,
+                        objParametros.ClrColorPrimario,
+                        objParametros.ClrColorSecundario);
+                    break;
+
+                default:
+                    _objRenderizadorOnda.Dibujar(
+                        _objLienzo,
+                        _objVentanaOnda,
+                        _objDatosAudioActuales,
+                        _objDda,
+                        _objPoligonos,
+                        _objRecortadorLineas,
+                        objParametros.ClrColorPrimario,
+                        clrMarco,
+                        blnDibujarMarco: false,
+                        fltSensibilidad: _fltUltimaSensibilidad,
+                        fltSuavizado: _fltUltimoSuavizado,
+                        clrEco: clrEco,
+                        clrMedios: objParametros.ClrColorAcento,
+                        clrAgudos: objParametros.ClrColorSecundario);
+
+                    _objRenderizadorEspectro.Dibujar(
+                        _objLienzo,
+                        _objVentanaEspectro,
+                        _objPoligonos,
+                        _objBresenham,
+                        _objRelleno,
+                        _objRecortadorLineas,
+                        _objRecortadorPoligonos,
+                        objParametros.ClrColorPrimario,
+                        objParametros.ClrColorSecundario,
+                        clrMarco,
+                        blnDibujarMarco: false,
+                        blnModoEspejo: objParametros.BlnEspectroEspejo,
+                        clrColorAcento: objParametros.ClrColorAcento);
+                    break;
+            }
 
             grpLienzo.DrawImageUnscaled(_objLienzo.ObtenerBitmapActualizado(), 0, 0);
         }
@@ -166,54 +279,71 @@ namespace AudioVision.Graficos2D.Visualizacion
             float fltMedios = _dblTiempoAnimacion > 0.0 ? _fltMediosSuavizado : Math.Clamp(objDatos.FltEnergiaMedios, 0f, 1.5f);
             float fltAgudos = _dblTiempoAnimacion > 0.0 ? _fltAgudosSuavizado : Math.Clamp(objDatos.FltEnergiaAgudos, 0f, 1.5f);
 
-            int intRadioGraves = CalcularRadioAcotado(intRadioMaximo, 0.22f, 0.16f, fltGraves, 4);
+            int intRadioGraves = CalcularRadioAcotado(intRadioMaximo, 0.20f, 0.19f, fltGraves + (_fltPulsoBeat * 0.45f), 4);
             int intRadioMedios = CalcularRadioAcotado(intRadioMaximo, 0.42f, 0.18f, fltMedios, 6);
             int intRadioAgudos = CalcularRadioAcotado(intRadioMaximo, 0.62f, 0.20f, fltAgudos, 8);
             int intRadioElipseX = CalcularRadioAcotado(intRadioMaximo, 0.78f, 0.20f, fltMedios, 8);
             int intRadioElipseY = CalcularRadioAcotado(intRadioMaximo, 0.66f, 0.22f, fltAgudos, 6);
 
+            bool blnTemaClaro = PaletaEstilos.CalcularLuminanciaRelativa(clrColorPrimario) < 0.15;
             Color clrAcento = Color.FromArgb(
                 (clrColorPrimario.R + clrColorSecundario.R) / 2,
                 (clrColorPrimario.G + clrColorSecundario.G) / 2,
                 (clrColorPrimario.B + clrColorSecundario.B) / 2);
-            Color clrRellenoGraves = Color.FromArgb(
-                clrColorPrimario.R / 5,
-                clrColorPrimario.G / 5,
-                clrColorPrimario.B / 5);
+            Color clrRellenoGraves = blnTemaClaro
+                ? Color.FromArgb(228, 231, 237)
+                : Color.FromArgb(
+                    clrColorPrimario.R / 5,
+                    clrColorPrimario.G / 5,
+                    clrColorPrimario.B / 5);
 
+            // Capa 1 — Graves: Núcleo central Punto Medio + Flood Fill + onda expansiva de beat
             _objCirculos.DibujarCirculo(objLienzoDestino, intCentroX, intCentroY, intRadioGraves, clrColorPrimario);
             if (intRadioGraves >= 2 && clrRellenoGraves.ToArgb() != clrColorPrimario.ToArgb())
             {
                 _objRelleno.RellenarFiguraCerrada(objLienzoDestino, intCentroX, intCentroY, clrRellenoGraves, clrColorPrimario);
             }
 
+            if (_fltProgresoOndaBeat > 0.02f)
+            {
+                int intRadioOndaBeat = Math.Clamp(
+                    (int)MathF.Round(intRadioGraves + (_fltProgresoOndaBeat * (intRadioMaximo - intRadioGraves))),
+                    intRadioGraves,
+                    intRadioMaximo);
+                Color clrBeat = blnTemaClaro ? Color.FromArgb(150, 156, 168) : clrAcento;
+                _objCirculos.DibujarCirculo(objLienzoDestino, intCentroX, intCentroY, intRadioOndaBeat, clrBeat);
+            }
+
+            // Capa 2 — Medios: Anillo intermedio + espectro radial de 24 rayos + hexágono rotatorio
             _objCirculos.DibujarCirculo(objLienzoDestino, intCentroX, intCentroY, intRadioMedios, clrAcento);
+
+            // Capa 3 — Agudos: Anillo exterior + elipse envolvente
             _objCirculos.DibujarCirculo(objLienzoDestino, intCentroX, intCentroY, intRadioAgudos, clrColorSecundario);
             _objElipses.DibujarElipse(objLienzoDestino, intCentroX, intCentroY, intRadioElipseX, intRadioElipseY, clrAcento);
 
-            float fltBaseRadio = Math.Min(objVentana.IntAncho, objVentana.IntAlto) * 0.34f;
-            float fltEnergia = Math.Clamp(objDatos.FltNivelRms + (objDatos.FltEnergiaGraves * 0.6f), 0f, 2.5f);
-            float fltAngulo = (float)(_dblTiempoAnimacion * 1.4);
+            float fltBaseRadio = Math.Min(objVentana.IntAncho, objVentana.IntAlto) * 0.34f * _fltEscalaVisual;
+            float fltAngulo = (float)(_dblTiempoAnimacion * 1.35);
 
-            // Polígono animado 1: hexágono reactivo (puede superar la ventana y se recorta con Sutherland-Hodgman)
+            // Polígono animado 1 (Medios): hexágono reactivo recortado con Sutherland-Hodgman
+            Color clrHexagono = blnTemaClaro ? Color.FromArgb(128, 136, 148) : clrAcento;
             Poligono2D objHexagono = ConstructorPoligonos2D.CrearPoligonoRegular(
                 ptoCentro,
-                fltBaseRadio * (0.75f + (fltEnergia * 0.65f)),
+                fltBaseRadio * (0.68f + (fltMedios * 0.52f)),
                 6,
                 fltAngulo,
-                Color.FromArgb(52, 82, 118));
+                clrHexagono);
             Poligono2D objHexagonoRecortado = _objRecortadorPoligonos.RecortarPoligono(objHexagono, objVentanaInterna);
             if (objHexagonoRecortado.LstVertices.Count >= 3)
             {
                 _objPoligonos.DibujarPoligono(objLienzoDestino, objHexagonoRecortado);
             }
 
-            // Polígono animado 2: diamante interior contra-rotatorio
+            // Polígono animado 2 (Agudos): diamante interior contra-rotatorio
             Poligono2D objDiamante = ConstructorPoligonos2D.CrearPoligonoRegular(
                 ptoCentro,
-                fltBaseRadio * (0.45f + (Math.Clamp(objDatos.FltEnergiaAgudos, 0f, 2.0f) * 0.55f)),
+                fltBaseRadio * (0.38f + (fltAgudos * 0.45f)),
                 4,
-                -fltAngulo * 1.5f,
+                -fltAngulo * 1.6f,
                 clrColorSecundario);
             Poligono2D objDiamanteRecortado = _objRecortadorPoligonos.RecortarPoligono(objDiamante, objVentanaInterna);
             if (objDiamanteRecortado.LstVertices.Count >= 3)
@@ -221,16 +351,52 @@ namespace AudioVision.Graficos2D.Visualizacion
                 _objPoligonos.DibujarPoligono(objLienzoDestino, objDiamanteRecortado);
             }
 
-            // Líneas radiales de energía recortadas con Cohen-Sutherland
-            const int intCantidadRayos = 8;
-            float fltRadioRayo = fltBaseRadio * (0.85f + (fltEnergia * 0.85f));
+            // Espectro radial de 24 rayos (Medios) recortados con Cohen-Sutherland
+            const int intCantidadRayos = 24;
+            float[] arrEspectro = objDatos.ArrEspectroFrecuencia ?? Array.Empty<float>();
             for (int intRayo = 0; intRayo < intCantidadRayos; intRayo++)
             {
-                float fltAnguloRayo = fltAngulo + (intRayo * (2f * MathF.PI / intCantidadRayos));
-                float fltX0 = ptoCentro.FltX + (MathF.Cos(fltAnguloRayo) * (fltBaseRadio * 0.25f));
-                float fltY0 = ptoCentro.FltY + (MathF.Sin(fltAnguloRayo) * (fltBaseRadio * 0.25f));
-                float fltX1 = ptoCentro.FltX + (MathF.Cos(fltAnguloRayo) * fltRadioRayo);
-                float fltY1 = ptoCentro.FltY + (MathF.Sin(fltAnguloRayo) * fltRadioRayo);
+                float fltEnergiaRayo = fltMedios;
+                if (arrEspectro.Length > 0)
+                {
+                    int intBin = Math.Clamp((int)MathF.Floor(MathF.Pow((float)intRayo / intCantidadRayos, 1.5f) * (arrEspectro.Length - 1)), 0, arrEspectro.Length - 1);
+                    fltEnergiaRayo = Math.Max(fltMedios * 0.4f, arrEspectro[intBin] * _fltUltimaSensibilidad);
+                }
+
+                float fltAnguloRayo = (fltAngulo * 0.35f) + (intRayo * (2f * MathF.PI / intCantidadRayos));
+                float fltInicioR = intRadioGraves + 4f;
+                float fltFinR = fltInicioR + (fltBaseRadio * (0.14f + (fltEnergiaRayo * 0.62f)));
+                float fltX0 = ptoCentro.FltX + (MathF.Cos(fltAnguloRayo) * fltInicioR);
+                float fltY0 = ptoCentro.FltY + (MathF.Sin(fltAnguloRayo) * fltInicioR);
+                float fltX1 = ptoCentro.FltX + (MathF.Cos(fltAnguloRayo) * fltFinR);
+                float fltY1 = ptoCentro.FltY + (MathF.Sin(fltAnguloRayo) * fltFinR);
+
+                if (_objRecortadorLineas.RecortarSegmento(objVentanaInterna, ref fltX0, ref fltY0, ref fltX1, ref fltY1))
+                {
+                    Color clrRayo = (intRayo % 3 == 0)
+                        ? clrColorPrimario
+                        : (intRayo % 3 == 1 ? clrAcento : clrColorSecundario);
+                    _objBresenham.DibujarLinea(
+                        objLienzoDestino,
+                        (int)MathF.Round(fltX0),
+                        (int)MathF.Round(fltY0),
+                        (int)MathF.Round(fltX1),
+                        (int)MathF.Round(fltY1),
+                        clrRayo);
+                }
+            }
+
+            // 12 destellos exteriores de agudos
+            const int intCantidadDestellos = 12;
+            float fltRadioDestelloBase = Math.Max(intRadioMedios, intRadioAgudos) + 4f;
+            float fltRadioDestelloFin = fltRadioDestelloBase + (fltBaseRadio * (0.08f + (fltAgudos * 0.38f)));
+            for (int intD = 0; intD < intCantidadDestellos; intD++)
+            {
+                float fltAng = (-fltAngulo * 0.6f) + (intD * (2f * MathF.PI / intCantidadDestellos));
+                float fltX0 = ptoCentro.FltX + (MathF.Cos(fltAng) * fltRadioDestelloBase);
+                float fltY0 = ptoCentro.FltY + (MathF.Sin(fltAng) * fltRadioDestelloBase);
+                float fltX1 = ptoCentro.FltX + (MathF.Cos(fltAng) * fltRadioDestelloFin);
+                float fltY1 = ptoCentro.FltY + (MathF.Sin(fltAng) * fltRadioDestelloFin);
 
                 if (_objRecortadorLineas.RecortarSegmento(objVentanaInterna, ref fltX0, ref fltY0, ref fltX1, ref fltY1))
                 {
@@ -240,7 +406,7 @@ namespace AudioVision.Graficos2D.Visualizacion
                         (int)MathF.Round(fltY0),
                         (int)MathF.Round(fltX1),
                         (int)MathF.Round(fltY1),
-                        Color.FromArgb(40, 110, 140));
+                        clrColorSecundario);
                 }
             }
         }

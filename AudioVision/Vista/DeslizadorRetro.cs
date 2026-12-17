@@ -17,9 +17,11 @@ namespace AudioVision.Vista
         private const int IntWmKeyDown = 0x0100;
         private const int IntTbmSetPos = 0x0405;
 
-        private Color _clrCanal = Color.FromArgb(24, 30, 44);
-        private Color _clrRelleno = Color.FromArgb(40, 150, 255);
-        private Color _clrPerilla = Color.FromArgb(190, 225, 255);
+        private Color _clrCanal = Color.FromArgb(24, 31, 46);
+        private Color _clrRelleno = Color.FromArgb(48, 224, 255);
+        private Color _clrPerilla = Color.FromArgb(242, 246, 252);
+        private bool _blnEncima;
+        private bool _blnArrastrando;
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Color ClrCanal
@@ -85,12 +87,47 @@ namespace AudioVision.Vista
             Invalidate(ClientRectangle, false);
         }
 
+        protected override void OnMouseEnter(EventArgs objArgumentos)
+        {
+            base.OnMouseEnter(objArgumentos);
+            _blnEncima = true;
+            Invalidate(ClientRectangle, false);
+        }
+
+        protected override void OnMouseLeave(EventArgs objArgumentos)
+        {
+            base.OnMouseLeave(objArgumentos);
+            _blnEncima = false;
+            Invalidate(ClientRectangle, false);
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs objArgumentos)
+        {
+            base.OnMouseCaptureChanged(objArgumentos);
+            _blnArrastrando = false;
+        }
+
+        private void ActualizarValorDesdeX(int intX)
+        {
+            const float fltMargenX = 8f;
+            float fltAnchoCanal = Math.Max(1f, Width - (fltMargenX * 2f));
+            float fltProporcion = Math.Clamp((intX - fltMargenX) / fltAnchoCanal, 0f, 1f);
+            int intNuevoValor = Math.Clamp((int)MathF.Round(Minimum + (fltProporcion * (Maximum - Minimum))), Minimum, Maximum);
+            if (intNuevoValor != Value)
+            {
+                Value = intNuevoValor;
+                OnScroll(EventArgs.Empty);
+                Invalidate(ClientRectangle, false);
+                Update();
+            }
+        }
+
         protected override void OnPaintBackground(PaintEventArgs objArgumentos)
         {
             // El fondo completo se limpia en OnPaint con doble búfer para evitar parpadeo y rastros.
         }
 
-        // Fuerza invalidación completa antes y después del arrastre nativo para evitar rastros de la perilla
+        // Fuerza invalidación completa y maneja el arrastre directo para actualizar Value y etiquetas en tiempo real
         protected override void WndProc(ref Message objMensaje)
         {
             if (objMensaje.Msg == IntWmEraseBkgnd)
@@ -99,13 +136,42 @@ namespace AudioVision.Vista
                 return;
             }
 
+            if (objMensaje.Msg == IntWmLButtonDown && Enabled)
+            {
+                int intX = (short)(objMensaje.LParam.ToInt64() & 0xFFFF);
+                int intY = (short)((objMensaje.LParam.ToInt64() >> 16) & 0xFFFF);
+                Focus();
+                _blnArrastrando = true;
+                Capture = true;
+                OnMouseDown(new MouseEventArgs(MouseButtons.Left, 1, intX, intY, 0));
+                ActualizarValorDesdeX(intX);
+                return;
+            }
+
+            if (objMensaje.Msg == IntWmMouseMove && _blnArrastrando && Enabled)
+            {
+                int intX = (short)(objMensaje.LParam.ToInt64() & 0xFFFF);
+                int intY = (short)((objMensaje.LParam.ToInt64() >> 16) & 0xFFFF);
+                ActualizarValorDesdeX(intX);
+                OnMouseMove(new MouseEventArgs(MouseButtons.Left, 0, intX, intY, 0));
+                return;
+            }
+
+            if (objMensaje.Msg == IntWmLButtonUp && _blnArrastrando)
+            {
+                int intX = (short)(objMensaje.LParam.ToInt64() & 0xFFFF);
+                int intY = (short)((objMensaje.LParam.ToInt64() >> 16) & 0xFFFF);
+                _blnArrastrando = false;
+                Capture = false;
+                ActualizarValorDesdeX(intX);
+                OnMouseUp(new MouseEventArgs(MouseButtons.Left, 1, intX, intY, 0));
+                return;
+            }
+
             bool blnRequiereRepintadoCompleto =
-                objMensaje.Msg == IntWmLButtonDown
-                || objMensaje.Msg == IntWmLButtonUp
-                || objMensaje.Msg == IntWmMouseWheel
+                objMensaje.Msg == IntWmMouseWheel
                 || objMensaje.Msg == IntWmKeyDown
-                || objMensaje.Msg == IntTbmSetPos
-                || (objMensaje.Msg == IntWmMouseMove && (MouseButtons & MouseButtons.Left) == MouseButtons.Left);
+                || objMensaje.Msg == IntTbmSetPos;
 
             if (blnRequiereRepintadoCompleto)
             {
@@ -120,21 +186,39 @@ namespace AudioVision.Vista
             }
         }
 
-        // Dibuja el canal hundido, el progreso recorrido y la perilla cromada
+        private Color ObtenerColorFondoOpaco()
+        {
+            if (BackColor != Color.Transparent && BackColor.A == 255)
+            {
+                return BackColor;
+            }
+
+            Control? objActual = Parent;
+            while (objActual is not null)
+            {
+                if (objActual.BackColor != Color.Transparent && objActual.BackColor.A == 255)
+                {
+                    return objActual.BackColor;
+                }
+
+                objActual = objActual.Parent;
+            }
+
+            return Color.FromArgb(21, 30, 48);
+        }
+
+        // Dibuja el canal limpio, relleno luminoso y perilla con micro-halo futurista
         protected override void OnPaint(PaintEventArgs objArgumentos)
         {
             Graphics grpLienzo = objArgumentos.Graphics;
             grpLienzo.SmoothingMode = SmoothingMode.AntiAlias;
 
-            Color clrFondo = BackColor == Color.Transparent
-                ? (Parent?.BackColor ?? Color.FromArgb(14, 18, 28))
-                : BackColor;
-            grpLienzo.Clear(clrFondo);
+            grpLienzo.Clear(ObtenerColorFondoOpaco());
 
-            float fltRadioPerilla = Math.Clamp((Height - 10f) * 0.40f, 4.5f, 7.5f);
-            float fltMargenX = fltRadioPerilla + 3f;
+            float fltRadioPerilla = (_blnEncima || Focused) && Enabled ? 5.8f : 4.4f;
+            float fltMargenX = 8f;
             float fltAnchoCanal = Math.Max(10f, Width - (fltMargenX * 2f));
-            float fltAltoCanal = 6f;
+            float fltAltoCanal = _blnEncima && Enabled ? 4.5f : 3.5f;
             float fltCentroY = Height * 0.5f;
 
             RectangleF rectCanal = new RectangleF(
@@ -143,25 +227,21 @@ namespace AudioVision.Vista
                 fltAnchoCanal,
                 fltAltoCanal);
 
-            Color clrCanalActual = Enabled ? _clrCanal : Color.FromArgb(46, 50, 58);
-            Color clrRellenoActual = Enabled ? _clrRelleno : Color.FromArgb(95, 102, 114);
-            Color clrPerillaActual = Enabled ? _clrPerilla : Color.FromArgb(128, 134, 144);
+            Color clrCanalActual = Enabled ? _clrCanal : Color.FromArgb(36, 42, 52);
+            Color clrRellenoActual = Enabled ? _clrRelleno : Color.FromArgb(85, 92, 104);
+            Color clrPerillaActual = Enabled ? _clrPerilla : Color.FromArgb(120, 126, 138);
 
-            // Canal hundido
             using (GraphicsPath objRutaCanal = CrearRutaRedondeada(rectCanal, fltAltoCanal * 0.5f))
             using (SolidBrush objBrochaCanal = new SolidBrush(clrCanalActual))
-            using (Pen objLapizBordeCanal = new Pen(Color.FromArgb(70, 90, 120), 1f))
             {
                 grpLienzo.FillPath(objBrochaCanal, objRutaCanal);
-                grpLienzo.DrawPath(objLapizBordeCanal, objRutaCanal);
             }
 
             float fltRango = Math.Max(1f, Maximum - Minimum);
             float fltProporcion = Math.Clamp((Value - Minimum) / fltRango, 0f, 1f);
             float fltAnchoActivo = fltAnchoCanal * fltProporcion;
 
-            // Parte recorrida
-            if (fltAnchoActivo > 2f)
+            if (fltAnchoActivo > 1.5f)
             {
                 RectangleF rectActivo = new RectangleF(
                     rectCanal.X,
@@ -173,7 +253,6 @@ namespace AudioVision.Vista
                 grpLienzo.FillPath(objBrochaActivo, objRutaActivo);
             }
 
-            // Perilla redonda con degradado tipo cromo
             float fltCentroPerillaX = fltMargenX + fltAnchoActivo;
             RectangleF rectPerilla = new RectangleF(
                 fltCentroPerillaX - fltRadioPerilla,
@@ -181,23 +260,19 @@ namespace AudioVision.Vista
                 fltRadioPerilla * 2f,
                 fltRadioPerilla * 2f);
 
-            if (Focused && Enabled)
+            if ((_blnEncima || Focused) && Enabled)
             {
-                RectangleF rectFoco = RectangleF.Inflate(rectPerilla, 2.5f, 2.5f);
-                using Pen objLapizFoco = new Pen(clrRellenoActual, 1.8f);
-                grpLienzo.DrawEllipse(objLapizFoco, rectFoco);
+                RectangleF rectHalo = RectangleF.Inflate(rectPerilla, 2.5f, 2.5f);
+                using SolidBrush objBrochaHalo = new SolidBrush(Color.FromArgb(60, clrRellenoActual));
+                grpLienzo.FillEllipse(objBrochaHalo, rectHalo);
             }
 
-            using (LinearGradientBrush objBrochaPerilla = new LinearGradientBrush(
-                rectPerilla,
-                Color.White,
-                clrPerillaActual,
-                LinearGradientMode.Vertical))
+            using (SolidBrush objBrochaPerilla = new SolidBrush(clrPerillaActual))
             {
                 grpLienzo.FillEllipse(objBrochaPerilla, rectPerilla);
             }
 
-            using (Pen objLapizPerilla = new Pen(clrRellenoActual, 1.4f))
+            using (Pen objLapizPerilla = new Pen(clrRellenoActual, 1.2f))
             {
                 grpLienzo.DrawEllipse(objLapizPerilla, rectPerilla);
             }

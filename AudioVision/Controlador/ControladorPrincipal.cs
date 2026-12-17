@@ -1,6 +1,7 @@
 using AudioVision.Interfaces;
 using AudioVision.Modelo;
 using AudioVision.Modelo.Audio;
+using AudioVision.Modelo.Graficos3D;
 
 namespace AudioVision.Controlador
 {
@@ -232,6 +233,17 @@ namespace AudioVision.Controlador
         public void Renderizar(Graphics grpLienzo, ParametrosRenderizado objParametros, bool blnModo3D)
         {
             grpLienzo.Clear(objParametros.ClrColorFondo);
+
+            if (objParametros.ObjModoVisualizacion == ModoVisualizacion.Combinado)
+            {
+                _objVisualizador2D?.Dibujar(grpLienzo, objParametros);
+                if (_objVisualizador3D is Visualizador3D objVis3D)
+                {
+                    objVis3D.RenderizarSuperpuesto(grpLienzo, objParametros);
+                }
+
+                return;
+            }
 
             if (blnModo3D && _objVisualizador3D is not null)
             {

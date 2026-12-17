@@ -28,6 +28,7 @@ El módulo está organizado en cinco subespacios de nombres desacoplados del mó
 
 - **`EstablecerPixel(intX, intY, clrColor)`**: valida `0 <= intX < IntAncho` y `0 <= intY < IntAlto`, y escribe en `_arrPixeles[(intY * IntAncho) + intX]`.
 - **`ObtenerPixel(intX, intY)`**: valida límites y retorna el color almacenado en el arreglo.
+- **`AtenuarHaciaFondo(clrFondo, fltFactor)`**: interpola directamente el búfer de píxeles hacia el color de fondo activo (claro u oscuro) para generar estelas suaves opcionales sin residuos grises.
 - **`ObtenerBitmapActualizado()`**: sincroniza el arreglo con el `Bitmap` de GDI+ mediante `LockBits` y `Marshal.Copy`.
 - El único punto donde se usa `System.Drawing.Graphics` es `grpLienzo.DrawImageUnscaled(_objLienzo.ObtenerBitmapActualizado(), 0, 0)` dentro de `VisualizadorGraficos2D.Dibujar(...)` para mostrar el `Bitmap` ya rasterizado en el panel de Windows Forms.
 
@@ -88,14 +89,14 @@ Procesa secuencialmente la lista de vértices contra los 4 bordes (`Izquierdo`, 
 
 ---
 
-## 4. Mapa de Aplicación en `AudioVision`
+## 4. Mapa de Aplicación Reactiva por 3 Bandas (Graves, Medios y Agudos)
 
-| Elemento Visual | Algoritmos Aplicados |
+| Elemento Visual | Algoritmos Aplicados y Separación por Bandas |
 | :--- | :--- |
-| **Aros de pulso concéntricos y elipse envolvente (Graves, Medios, Agudos)** | `AlgoritmoCirculoPuntoMedio` (tres aros concéntricos por banda de frecuencia), `AlgoritmoFloodFill` (relleno del núcleo interior de graves) y `AlgoritmoElipsePuntoMedio` (elipse reactiva a medios en X y agudos en Y), acotados dentro de la ventana interna en `DibujarEfectosGeometricosRecortados`. |
-| **Forma de onda en tiempo real (ancho completo)** | `AlgoritmoDda` (conexión de muestras de amplitud) + `RecortadorCohenSutherland` (recorte dentro de `ObjVentanaOnda`, con margen de 16 px). |
-| **Espectro de frecuencias FFT (ancho completo)** | `ConstructorPoligonos2D` (barras rectangulares), `RecortadorSutherlandHodgman` (recorte de barras), `AlgoritmoFloodFill` (relleno de barras), `AlgoritmoBresenham` + `RecortadorCohenSutherland` (indicadores de pico). |
-| **Efectos poligonales animados** | `ConstructorPoligonos2D.CrearPoligonoRegular`, `RecortadorSutherlandHodgman` (recorte de hexágono y diamante animados), `AlgoritmoBresenham` + `RecortadorCohenSutherland` (rayos radiales). |
+| **Geometría 2D — Núcleo Orbital de 3 Bandas (`ModoVisualizacion.Figuras`)** | **Graves:** núcleo interior con `AlgoritmoCirculoPuntoMedio` + `AlgoritmoFloodFill` y anillo de onda expansiva por detección de *beat*. **Medios:** anillo intermedio, espectro radial de 24 rayos (`AlgoritmoBresenham` + `RecortadorCohenSutherland`) y hexágono rotatorio (`RecortadorSutherlandHodgman`). **Agudos:** elipse envolvente (`AlgoritmoElipsePuntoMedio`), diamante interior contra-rotatorio y 12 destellos radiales exteriores. |
+| **Forma de onda triple estabilizada (`ModoVisualizacion.Onda`)** | Estabilización por cruce ascendente por cero (*oscilloscope trigger*) y **3 trazos simultáneos** con `AlgoritmoDda` + `RecortadorCohenSutherland`: envolvente paso-bajos (**Graves**), señal principal estabilizada (**Medios**) y componente de detalle de alta frecuencia (**Agudos**). |
+| **Espectro FFT logarítmico musical (`ModoVisualizacion.Espectro`)** | Agrupación logarítmica por octavas ($35\text{ Hz} \to 16\text{ kHz}$), envolvente *Attack/Release*, `16/24/32/48` barras dinámicas en modo clásico o espejo simétrico, separación cromática en **3 zonas (Graves \| Medios \| Agudos)** con `ConstructorPoligonos2D`, `RecortadorSutherlandHodgman`, `AlgoritmoFloodFill` e indicadores de pico con `AlgoritmoBresenham` + `RecortadorCohenSutherland`. |
+| **Fusión 2D + 3D (`ModoVisualizacion.Combinado`)** | Combina la onda triple superior y el espectro logarítmico inferior en `VisualizadorGraficos2D` con la superposición transparente en perspectiva del `Visualizador3D`. |
 
 ---
 

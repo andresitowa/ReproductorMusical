@@ -78,5 +78,71 @@ namespace AudioVision.Modelo.Graficos3D
 
             return objModelo;
         }
+
+        public static Modelo3D CrearOctaedro(float fltTamano)
+        {
+            float fltRadio = fltTamano * 0.65f;
+            Modelo3D objModelo = new Modelo3D();
+
+            objModelo.AgregarVertice(0f, -fltRadio, 0f); // 0: superior
+            objModelo.AgregarVertice(fltRadio, 0f, 0f);  // 1: derecha
+            objModelo.AgregarVertice(0f, 0f, fltRadio);  // 2: frente
+            objModelo.AgregarVertice(-fltRadio, 0f, 0f); // 3: izquierda
+            objModelo.AgregarVertice(0f, 0f, -fltRadio); // 4: atrás
+            objModelo.AgregarVertice(0f, fltRadio, 0f);  // 5: inferior
+
+            // Aristas superiores
+            objModelo.AgregarArista(0, 1);
+            objModelo.AgregarArista(0, 2);
+            objModelo.AgregarArista(0, 3);
+            objModelo.AgregarArista(0, 4);
+
+            // Aristas ecuatoriales
+            objModelo.AgregarArista(1, 2);
+            objModelo.AgregarArista(2, 3);
+            objModelo.AgregarArista(3, 4);
+            objModelo.AgregarArista(4, 1);
+
+            // Aristas inferiores
+            objModelo.AgregarArista(5, 1);
+            objModelo.AgregarArista(5, 2);
+            objModelo.AgregarArista(5, 3);
+            objModelo.AgregarArista(5, 4);
+
+            return objModelo;
+        }
+
+        public static Modelo3D CrearPrismaHexagonal(float fltTamano)
+        {
+            float fltRadio = fltTamano * 0.58f;
+            float fltMitadAlto = fltTamano * 0.52f;
+            Modelo3D objModelo = new Modelo3D();
+
+            for (int intI = 0; intI < 6; intI++)
+            {
+                float fltAng = intI * (MathF.PI / 3f);
+                float fltX = fltRadio * MathF.Cos(fltAng);
+                float fltZ = fltRadio * MathF.Sin(fltAng);
+                objModelo.AgregarVertice(fltX, -fltMitadAlto, fltZ);
+            }
+
+            for (int intI = 0; intI < 6; intI++)
+            {
+                float fltAng = intI * (MathF.PI / 3f);
+                float fltX = fltRadio * MathF.Cos(fltAng);
+                float fltZ = fltRadio * MathF.Sin(fltAng);
+                objModelo.AgregarVertice(fltX, fltMitadAlto, fltZ);
+            }
+
+            for (int intI = 0; intI < 6; intI++)
+            {
+                int intSig = (intI + 1) % 6;
+                objModelo.AgregarArista(intI, intSig);
+                objModelo.AgregarArista(intI + 6, intSig + 6);
+                objModelo.AgregarArista(intI, intI + 6);
+            }
+
+            return objModelo;
+        }
     }
 }

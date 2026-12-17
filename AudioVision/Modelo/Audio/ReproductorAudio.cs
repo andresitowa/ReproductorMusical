@@ -264,6 +264,9 @@ namespace AudioVision.Modelo.Audio
                 objNuevaSalida.Init(objNuevoProveedor);
                 objNuevaSalida.PlaybackStopped += AlDetenerseSalida;
 
+                MetadatosAudio objMetadatos = LectorMetadatosId3.LeerDesdeArchivo(strRutaArchivo);
+                string strNombreBase = Path.GetFileNameWithoutExtension(strRutaArchivo);
+
                 lock (_objBloqueo)
                 {
                     LiberarRecursosAudioSinBloqueo();
@@ -275,9 +278,11 @@ namespace AudioVision.Modelo.Audio
                     _objPistaActual = new PistaAudio
                     {
                         StrRutaArchivo = strRutaArchivo,
-                        StrTitulo = Path.GetFileNameWithoutExtension(strRutaArchivo),
-                        StrArtista = "Audio local",
-                        DblDuracionSegundos = _objLectorAudio.TotalTime.TotalSeconds
+                        StrTitulo = !string.IsNullOrWhiteSpace(objMetadatos.StrTitulo) ? objMetadatos.StrTitulo : strNombreBase,
+                        StrArtista = !string.IsNullOrWhiteSpace(objMetadatos.StrArtista) ? objMetadatos.StrArtista : "Audio local",
+                        StrAlbum = objMetadatos.StrAlbum,
+                        DblDuracionSegundos = _objLectorAudio.TotalTime.TotalSeconds,
+                        ArrBytesCaratula = objMetadatos.ArrBytesCaratula
                     };
                 }
 
