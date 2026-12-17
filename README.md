@@ -8,6 +8,7 @@
   <img src="https://img.shields.io/badge/C%23-WinForms-239120?style=for-the-badge&logo=csharp&logoColor=white" alt="C# WinForms" />
   <img src="https://img.shields.io/badge/Audio-NAudio_3.3-FF6F00?style=for-the-badge&logo=audiomack&logoColor=white" alt="NAudio" />
   <img src="https://img.shields.io/badge/Arquitectura-MVC_%2B_POO-0078D4?style=for-the-badge" alt="MVC + POO" />
+  <img src="https://img.shields.io/badge/Pruebas_xUnit-17%2F17_Aprobadas-2E7D32?style=for-the-badge" alt="17/17 Pruebas xUnit" />
   <img src="https://img.shields.io/badge/Plataforma-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
 </p>
 
@@ -15,9 +16,10 @@
   <a href="#-arquitectura-del-sistema">Arquitectura</a> •
   <a href="#-equipo-y-módulos">Equipo y Módulos</a> •
   <a href="#-inicio-rápido">Inicio Rápido</a> •
+  <a href="#-atajos-de-teclado">Atajos</a> •
   <a href="#-estructura-del-proyecto">Estructura</a> •
-  <a href="#-flujo-colaborativo">Flujo Git</a> •
-  <a href="GUIA_COLABORADORES.md">Guía de Colaboradores</a>
+  <a href="#-documentación-técnica">Documentación</a> •
+  <a href="#-flujo-colaborativo">Flujo Git</a>
 </p>
 
 </div>
@@ -74,9 +76,9 @@ flowchart LR
 
 | Integrante | Rol / Módulo | Contrato Principal | Rama de Trabajo |
 | :--- | :--- | :--- | :--- |
-| 🎧 **Andrés** | Reproductor musical, procesamiento de audio (NAudio) e interfaz | `IReproductorAudio`, `IAnalizadorAudio`, `IVistaPrincipal` | `feature/andres-audio` |
-| 📐 **Joseph** | Algoritmos gráficos 2D reactivos al audio | `IVisualizador2D` | `feature/joseph-graficos2d` |
-| 🧊 **Esteban** | Curvas, transformaciones geométricas y gráficos 3D | `IVisualizador3D`, `Vector3D` | `feature/esteban-graficos3d` |
+| 🎧 **Andrés Hinojosa** | Reproductor musical, procesamiento de audio (NAudio) e interfaz | `IReproductorAudio`, `IAnalizadorAudio`, `IVistaPrincipal` | `feature/andres-audio` |
+| 📐 **Joseph Gallardo** | Algoritmos gráficos 2D reactivos al audio | `IVisualizador2D` | `feature/joseph-graficos2d` |
+| 🧊 **Esteban Recalde** | Curvas, transformaciones geométricas y gráficos 3D | `IVisualizador3D`, `Vector3D` | `feature/esteban-graficos3d` |
 
 ---
 
@@ -111,6 +113,19 @@ dotnet run --project AudioVision/AudioVision.csproj
 
 ---
 
+## ⌨️ Atajos de Teclado
+
+| Atajo | Acción | Atajo | Acción |
+| :--- | :--- | :--- | :--- |
+| `1` – `7` | Cambiar modo visual (*Espectro, Onda, Geometría, Bézier, B-Spline, 3D, Fusión*) | `Ctrl + O` | Abrir / agregar archivos MP3 o WAV |
+| `Espacio` | Reproducir / Pausar | `Ctrl + S` | Detener reproducción |
+| `M` | Silenciar / Restaurar audio | `↑` / `↓` | Subir / Bajar volumen |
+| `←` / `→` | Retroceder / Avanzar 5 segundos | `L` / `S` / `F` | Repetir / Aleatorio / Favorita |
+| `P` | Mostrar / ocultar panel **Estudio / Mi lista** | `I` | Mostrar / ocultar **HUD matemático** |
+| `Ctrl + E` | Exportar captura PNG del lienzo | `F11` / `Esc` | Modo inmersivo (pantalla completa) |
+
+---
+
 ## 📁 Estructura del Proyecto
 
 <details open>
@@ -123,7 +138,12 @@ ReproductorMusical/
 ├── 📄 GUIA_COLABORADORES.md               # Manual paso a paso de Git para el equipo
 ├── 📄 .gitignore                          # Exclusiones de VS, .NET y archivos de audio
 ├── 📁 Informe/
-│   └── 📄 INFORME_AUDIOVISION.md          # Estructura del informe técnico
+│   ├── 📄 Informe_Final_AudioVision.tex   # Informe técnico grupal unificado (LaTeX)
+│   ├── 📄 Informe_Final_AudioVision.pdf   # Informe final compilado
+│   ├── 📄 Informe_Final_AudioVision.docx  # Versión Word editable del informe
+│   ├── 📄 joseph.tex                      # Sección LaTeX individual del módulo 2D
+│   ├── 📄 INFORME_AUDIOVISION.md          # Estructura base del informe técnico
+│   └── 📁 evidencias/                     # Capturas reales de la app y diagramas PNG
 ├── 📁 AudioVision.Pruebas/                # Suite automatizada xUnit (17 pruebas: Audio, WCAG, DPI, UX, ID3)
 │   ├── PruebasAccesibilidadYAdaptabilidad.cs
 │   ├── PruebasProcesamientoAudio.cs
@@ -165,6 +185,7 @@ ReproductorMusical/
     │   ├── InterruptorMinimalista.cs
     │   ├── BuscadorCapsula.cs
     │   ├── IndicadorBandasCompacto.cs
+    │   ├── RenderizadorBandasRetro.cs
     │   ├── RenderizadorVinilo.cs
     │   ├── ConversorNotaMusical.cs
     │   └── DOCUMENTACION_UX.md
@@ -177,6 +198,19 @@ ReproductorMusical/
 ```
 
 </details>
+
+---
+
+## 📚 Documentación Técnica
+
+| Documento | Descripción |
+| :--- | :--- |
+| [📄 Informe Final (PDF)](Informe/Informe_Final_AudioVision.pdf) / [LaTeX](Informe/Informe_Final_AudioVision.tex) / [Word](Informe/Informe_Final_AudioVision.docx) | Informe técnico grupal integrado (arquitectura, matemáticas, código, pruebas y evidencias) |
+| [🎧 Documentación de Audio](AudioVision/Modelo/Audio/DOCUMENTACION_AUDIO.md) | Reproductor NAudio, lectura ID3, ventana Hann, FFT y bandas de frecuencia |
+| [📐 Documentación Gráficos 2D](AudioVision/Graficos2D/DOCUMENTACION_GRAFICOS2D.md) | `LienzoBitmap`, DDA, Bresenham, Punto Medio, Flood Fill y recortes |
+| [🧊 Documentación Gráficos 3D](AudioVision/Modelo/Graficos3D/DOCUMENTACION_GRAFICOS3D.md) | Curvas Bézier/B-Spline, transformaciones 2D/3D, perspectiva y *Depth Cueing* |
+| [🎨 Documentación UI/UX](AudioVision/Vista/DOCUMENTACION_UX.md) | Diseño editorial minimalista, heurísticas de Nielsen, WCAG 2.1 y adaptabilidad |
+| [📘 Guía de Colaboradores](GUIA_COLABORADORES.md) | Flujo de ramas Git y buenas prácticas del equipo |
 
 ---
 
@@ -229,5 +263,5 @@ flowchart LR
 ---
 
 <div align="center">
-  <sub>Desarrollado por <b>Andrés</b>, <b>Joseph</b> y <b>Esteban</b> • Proyecto Universitario AudioVision</sub>
+  <sub>Desarrollado por <b>Andrés Hinojosa</b>, <b>Joseph Gallardo</b> y <b>Esteban Recalde</b> • Universidad de las Fuerzas Armadas ESPE (NRC 36867) • Proyecto AudioVision</sub>
 </div>
